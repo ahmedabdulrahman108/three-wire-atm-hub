@@ -5,9 +5,9 @@ export type IconName =
 export type NavChild = { id: string; label: string; route: string };
 export type NavItem = { id: string; label: string; icon: IconName; route?: string; children?: NavChild[] };
 
+// Maintenance visits and the Follow Up section were removed at the owner's request (cleaning-visits system).
 const trio = (prefix: string): NavChild[] => [
   { id: `${prefix}-cleaning`, label: "Cleaning", route: `${prefix}-cleaning` },
-  { id: `${prefix}-maintenance`, label: "Maintenance", route: `${prefix}-maintenance` },
   { id: `${prefix}-rooms`, label: "Rooms", route: `${prefix}-rooms` },
 ];
 
@@ -24,14 +24,6 @@ export const navTree: NavItem[] = [
   { id: "create-visit", label: "Create Visit", icon: "mail", children: trio("create") },
   { id: "confirm-visits", label: "Confirm Visits", icon: "calendar", children: trio("confirm") },
   { id: "control-visits", label: "Control Visits", icon: "sliders", children: trio("control") },
-  {
-    id: "follow-up", label: "Follow Up", icon: "inbox",
-    children: [
-      { id: "followup-comments", label: "Follow Up Comments", route: "followup-comments" },
-      { id: "pending-visits", label: "Pending Visits", route: "pending-visits" },
-      { id: "followup-visits", label: "Follow Up Visits", route: "followup-visits" },
-    ],
-  },
   { id: "photos-review", label: "Photos Review", icon: "image", route: "photos-review" },
   { id: "visits-report", label: "Visits Report", icon: "chart", children: trio("report") },
   { id: "monthly-report", label: "Monthly Visits Report", icon: "list", children: trio("monthly") },

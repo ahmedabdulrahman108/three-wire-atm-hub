@@ -58,9 +58,6 @@ function PortalPage() {
   if (page === "photos-review") return <PhotosView />;
   if (page === "setup-machines") return <SetupMachinesView initialSerial={serial ?? ""} />;
   if (page === "setup-clients" || page === "setup-location") return <SimpleSetupView kind={page} />;
-  if (page === "pending-visits") return <QueueView title={title} kind="pending" category={null} />;
-  if (page === "followup-visits") return <QueueView title={title} kind="followup" category={null} />;
-  if (page === "followup-comments") return <QueueView title={title} kind="comments" category={null} />;
   if (category) {
     if (page.startsWith("create-")) return <CreateVisitView category={category} />;
     if (page.startsWith("confirm-")) return <QueueView title={title} kind="confirm" category={category} />;
