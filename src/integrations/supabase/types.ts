@@ -368,8 +368,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_reviewer: { Args: { _user_id: string }; Returns: boolean }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
       user_client_id: { Args: { _user_id: string }; Returns: number }
+      verify_visit: { Args: { _visit_id: number }; Returns: undefined }
       visits_monthly: {
         Args: { _year: number }
         Returns: {
@@ -379,7 +381,12 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "operations_manager" | "team_leader" | "admin" | "bank"
+      app_role:
+        | "operations_manager"
+        | "team_leader"
+        | "admin"
+        | "bank"
+        | "reviewer"
       visit_category: "cleaning" | "maintenance" | "rooms"
     }
     CompositeTypes: {
@@ -508,7 +515,13 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["operations_manager", "team_leader", "admin", "bank"],
+      app_role: [
+        "operations_manager",
+        "team_leader",
+        "admin",
+        "bank",
+        "reviewer",
+      ],
       visit_category: ["cleaning", "maintenance", "rooms"],
     },
   },

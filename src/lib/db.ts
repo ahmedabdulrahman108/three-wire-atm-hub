@@ -204,31 +204,31 @@ export async function deleteMachine(id: number) {
 
 // ---------------------------------------------------------------- visits
 const VISIT_SELECT =
-  "id, category, visit_type, visit_date, inspector, status, verification_code, confirmed_at, verified_at, follow_up_comment, notes, created_by_name, machine_id, machines!inner(serial, name), clients!inner(name), locations!inner(name, main_area), visit_photos(count)";
+  "id, category, visit_type, visit_date, inspector, status, confirmed_at, verified_at, follow_up_comment, notes, created_by_name, machine_id, machines!inner(serial, name), clients!inner(name), locations!inner(name, main_area), visit_photos(count)";
 
 type RawVisit = {
   id: number; category: VisitCategory; visit_type: string; visit_date: string; inspector: string; status: string;
-  verification_code: string; confirmed_at: string | null; verified_at: string | null; follow_up_comment: string; notes: string; created_by_name: string;
+  confirmed_at: string | null; verified_at: string | null; follow_up_comment: string; notes: string; created_by_name: string;
   machine_id: number; machines: { serial: string; name: string }; clients: { name: string }; locations: { name: string; main_area: string };
   visit_photos: { count: number }[];
 };
 
 export type VisitRow = {
-  id: number; visitId: string; category: VisitCategory; visitType: string; date: string; inspector: string; status: string; code: string;
+  id: number; category: VisitCategory; visitType: string; date: string; inspector: string; status: string;
   confirmedAt: string | null; verifiedAt: string | null; comment: string; notes: string; user: string; machineId: number; serial: string; machine: string;
   client: string; location: string; mainArea: string; photos: number;
 };
 
 const toVisit = (v: RawVisit): VisitRow => ({
-  id: v.id, visitId: `V-${v.id}`, category: v.category, visitType: v.visit_type, date: v.visit_date, inspector: v.inspector, status: v.status,
-  code: v.verification_code, confirmedAt: v.confirmed_at, verifiedAt: v.verified_at, comment: v.follow_up_comment, notes: v.notes, user: v.created_by_name,
+  id: v.id, category: v.category, visitType: v.visit_type, date: v.visit_date, inspector: v.inspector, status: v.status,
+  confirmedAt: v.confirmed_at, verifiedAt: v.verified_at, comment: v.follow_up_comment, notes: v.notes, user: v.created_by_name,
   machineId: v.machine_id, serial: v.machines.serial, machine: v.machines.name, client: v.clients.name, location: v.locations.name,
   mainArea: v.locations.main_area, photos: v.visit_photos[0]?.count ?? 0,
 });
 
 /** Which visits a queue page lists. */
 export type QueueKind = "created" | "confirm" | "control" | "pending" | "followup" | "comments";
-export type VisitFilters = Partial<Record<"visitId" | "date" | "client" | "location" | "serial" | "inspector", string>>;
+export type VisitFilters = Partial<Record<"date" | "client" | "location" | "serial" | "inspector", string>>;
 
 function visitQuery(kind: QueueKind, category: VisitCategory | null, f: VisitFilters) {
   let q = supabase.from("visits").select(VISIT_SELECT, { count: "exact" });
@@ -238,8 +238,6 @@ function visitQuery(kind: QueueKind, category: VisitCategory | null, f: VisitFil
   if (kind === "pending") q = q.eq("status", "Pending");
   if (kind === "followup") q = q.neq("status", "Completed");
   if (kind === "comments") q = q.neq("follow_up_comment", "");
-  const id = f.visitId?.trim().replace(/^v-?/i, "");
-  if (id && /^\d+$/.test(id)) q = q.eq("id", Number(id));
   if (f.date?.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.date.trim())) q = q.eq("visit_date", f.date.trim());
   if (f.client?.trim()) q = q.ilike("clients.name", like(f.client));
   if (f.location?.trim()) q = q.ilike("locations.name", like(f.location));
@@ -295,6 +293,18 @@ export async function updateVisits(ids: number[], patch: VisitPatch) {
     ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
   };
   const { error } = await supabase.from("visits").update(row).in("id", ids);
+  fail(error);
+}
+
+/** Changes the details of a visit; its photos are changed from the visit's photo page. */
+export async function editVisit(id: number, input: { date: string; inspector: string; visitType: string }) {
+  const { error } = await supabase.from("visits").update({ visit_date: input.date, inspector: input.inspector.trim(), visit_type: input.visitType }).eq("id", id);
+  fail(error);
+}
+
+/** Marks a completed visit as reviewed. Reviewers may do this without being able to change anything else. */
+export async function verifyVisit(id: number) {
+  const { error } = await supabase.rpc("verify_visit", { _visit_id: id });
   fail(error);
 }
 

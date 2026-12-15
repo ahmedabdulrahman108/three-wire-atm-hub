@@ -19,8 +19,8 @@ export function notedPhotos<T extends Noted>(photos: readonly T[]): T[] {
     .sort((x, y) => (x.slot ?? Number.MAX_SAFE_INTEGER) - (y.slot ?? Number.MAX_SAFE_INTEGER));
 }
 
-export const reportFileName = (v: { visitId: string; serial: string }) =>
-  `visit-report-${`${v.visitId}-${v.serial}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.pdf`;
+export const reportFileName = (v: { serial: string; date: string }) =>
+  `visit-report-${`${v.serial}-${v.date}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.pdf`;
 
 const stamp = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "—");
 
@@ -82,15 +82,14 @@ async function detailsBlock(v: VisitRow): Promise<HTMLElement> {
   names.append(el("div", "font-size:22px;font-weight:700;", "Visit Report"), el("div", "font-size:13px;color:#64748b;margin-top:2px;", "Three Wire ATM"));
   brand.appendChild(names);
   const idBox = el("div", "text-align:right;");
-  idBox.append(el("div", "font-size:20px;font-weight:700;", v.visitId), el("div", "font-size:13px;color:#64748b;margin-top:2px;", `Generated ${stamp(new Date().toISOString())}`));
+  idBox.append(el("div", "font-size:13px;color:#64748b;margin-top:2px;", `Generated ${stamp(new Date().toISOString())}`));
   head.append(brand, idBox);
   block.appendChild(head);
 
   const rows: [string, string][] = [
     ["Client", v.client], ["Visit Date", v.date],
     ["Machine Serial", v.serial], ["Machine Name", v.machine],
-    ["Governorate", v.location], ["Verification Code", v.code],
-    ["Reviewed", stamp(v.verifiedAt)],
+    ["Governorate", v.location], ["Reviewed", stamp(v.verifiedAt)],
   ];
   const grid = el("div", "display:grid;grid-template-columns:1fr 1fr;gap:0 24px;margin-bottom:18px;");
   for (const [label, value] of rows) {

@@ -2,8 +2,8 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  allVisits, createVisits, deleteVisitPhoto, deleteVisits, getVisit, inspectorNames, listVisits, machinesInLocation, myLocations, PAGE_SIZE, updateVisits,
-  visitPhotos, type Photo, type QueueKind, type VisitFilters, type VisitRow,
+  allVisits, createVisits, deleteVisitPhoto, deleteVisits, editVisit, getVisit, inspectorNames, listVisits, machinesInLocation, myLocations, PAGE_SIZE, updateVisits,
+  verifyVisit, visitPhotos, type Photo, type QueueKind, type VisitFilters, type VisitRow,
 } from "@/lib/db";
 import { downloadBlob } from "@/lib/export";
 import { categoryLabel, type VisitCategory } from "@/lib/nav";
@@ -47,7 +47,7 @@ export function ReportButton({ visit, className = "row-action-btn" }: { visit: V
     try {
       const [fresh, photos] = await Promise.all([getVisit(visit.id), visitPhotos(visit.id)]);
       if (!reportReady(photos)) {
-        toast(`The report needs ${REPORT_NOTES_MIN} to ${REPORT_NOTES_MAX} notes with their photos. ${visit.visitId} has ${reportNotes(photos)} — add them from Photos & Report Notes.`);
+        toast(`The report needs ${REPORT_NOTES_MIN} to ${REPORT_NOTES_MAX} notes with their photos. This visit has ${reportNotes(photos)} — add them from Photos & Report Notes.`);
         return;
       }
       const blob = await buildVisitReport(fresh ?? visit, photos);
@@ -57,7 +57,7 @@ export function ReportButton({ visit, className = "row-action-btn" }: { visit: V
         toast(`Downloaded ${name}`);
       } else {
         setReady({ blob, name });
-        toast(`Report for ${visit.visitId} is ready — press Download Report`);
+        toast(`Report for ${visit.serial} is ready — press Download Report`);
       }
     } catch (e) {
       toast(errorText(e));
@@ -74,6 +74,26 @@ export function ReportButton({ visit, className = "row-action-btn" }: { visit: V
 }
 
 // ------------------------------------------------------------ photos on a visit
+const ZOOM_LEVELS = [1, 1.5, 2, 3];
+
+/** An enlarged photo at a steady size, with buttons to zoom in and out; a zoomed photo scrolls inside its frame. */
+export function ZoomStage({ src }: { src: string }) {
+  const [level, setLevel] = useState(0);
+  const zoom = ZOOM_LEVELS[level] ?? 1;
+  return (
+    <div className="lightbox-zoom">
+      <div className="lightbox-stage">
+        <img className="lightbox-img" src={src} alt="Visit photo enlarged" style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }} />
+      </div>
+      <div className="lightbox-tools">
+        <button type="button" className="lightbox-nav" aria-label="Zoom out" disabled={level === 0} onClick={() => setLevel(level - 1)}>−</button>
+        <span>{zoom * 100}%</span>
+        <button type="button" className="lightbox-nav" aria-label="Zoom in" disabled={level === ZOOM_LEVELS.length - 1} onClick={() => setLevel(level + 1)}>+</button>
+      </div>
+    </div>
+  );
+}
+
 export function PhotoStrip({ visitId, canUpload, canDelete, onChanged, large }: { visitId: number; canUpload: boolean; canDelete: boolean; onChanged?: () => void; large?: boolean }) {
   const toast = useToast();
   const qc = useQueryClient();
@@ -149,9 +169,7 @@ export function PhotoStrip({ visitId, canUpload, canDelete, onChanged, large }: 
         <Modal title={`${open.kind === "report" ? "Report Note" : KIND_LABEL[open.kind]} Photo`} subtitle={`Photo ${openIndex + 1} of ${count}`} wide onClose={() => setOpenId(null)}>
           <div className="lightbox">
             <button type="button" className="lightbox-nav" aria-label="Previous photo" disabled={count < 2} onClick={() => step(-1)}>‹</button>
-            <div className="lightbox-stage">
-              <img key={open.id} className="lightbox-img" src={open.url} alt="Visit photo enlarged" />
-            </div>
+            <ZoomStage key={open.id} src={open.url} />
             <button type="button" className="lightbox-nav" aria-label="Next photo" disabled={count < 2} onClick={() => step(1)}>›</button>
           </div>
           {open.note.trim() ? <p className="visit-notes-text" dir="auto" style={{ marginTop: 10 }}>{open.note}</p> : null}
@@ -171,7 +189,7 @@ export function CreateVisitView({ category }: { category: VisitCategory }) {
   const canCreate = can(account.role, "create_visits");
   const canUpload = can(account.role, "upload_photos");
   const canUpdate = can(account.role, "update_visits");
-  const canDelete = can(account.role, "delete_records");
+  const canDelete = can(account.role, "delete_visits");
 
   const [visitType, setVisitType] = useState(label);
   const [date, setDate] = useState(today);
@@ -251,7 +269,7 @@ export function CreateVisitView({ category }: { category: VisitCategory }) {
     setSaving(true);
     try {
       const created = await createVisits({ category, visitType, date, machines: pickedMachines, inspector: inspector.trim(), userId: account.userId, userName: account.username });
-      toast(created.length === 1 ? `Created visit V-${created[0]}` : `Created ${created.length} visits in ${activeLocation.name}`);
+      toast(created.length === 1 ? "Created the visit" : `Created ${created.length} visits in ${activeLocation.name}`);
       setPicked(new Set());
       setTerm("");
       setPasted("");
@@ -372,8 +390,8 @@ export function CreateVisitView({ category }: { category: VisitCategory }) {
           <ExportButtons
             getSheet={async () => ({
               title: `Visits - ${label}`,
-              headers: ["Visit ID", "Visit Date", "Machine Serial", "Machine Name", "Location", "Inspector", "Status", "User"],
-              rows: (await allVisits("created", category)).map((v) => [v.visitId, v.date, v.serial, v.machine, v.location, v.inspector, v.status, v.user]),
+              headers: ["Visit Date", "Machine Serial", "Machine Name", "Location", "Inspector", "Status", "User"],
+              rows: (await allVisits("created", category)).map((v) => [v.date, v.serial, v.machine, v.location, v.inspector, v.status, v.user]),
             })}
           />
           <div className="table-meta"><strong className="tabular-nums">{total.toLocaleString("en-US")}</strong> {label.toLowerCase()} visits</div>
@@ -385,22 +403,21 @@ export function CreateVisitView({ category }: { category: VisitCategory }) {
                 <th style={{ width: 36 }}>
                   <input type="checkbox" aria-label="Select all visits" checked={allChecked} onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((v) => v.id)) : new Set())} />
                 </th>
-                <th>Visit ID</th><th>Visit Date</th><th>Machine Serial</th><th>Machine Name</th><th>Location Name</th><th>Inspector Name</th><th>Status</th><th>User Name</th><th>Start Visit</th>
+                <th>Visit Date</th><th>Machine Serial</th><th>Machine Name</th><th>Location Name</th><th>Inspector Name</th><th>Status</th><th>User Name</th><th>Start Visit</th>
               </tr>
             </thead>
             <tbody>
-              {visits.isPending ? <LoadingRow colSpan={10} /> : rows.length === 0 ? (
-                <EmptyRow colSpan={10} title="No visits yet" text={`No ${label.toLowerCase()} visits have been created.`} />
+              {visits.isPending ? <LoadingRow colSpan={9} /> : rows.length === 0 ? (
+                <EmptyRow colSpan={9} title="No visits yet" text={`No ${label.toLowerCase()} visits have been created.`} />
               ) : rows.map((v) => (
                 <tr key={v.id}>
                   <td>
-                    <input type="checkbox" aria-label={`Select ${v.visitId}`} checked={selected.has(v.id)} onChange={(e) => {
+                    <input type="checkbox" aria-label={`Select the visit of ${v.serial}`} checked={selected.has(v.id)} onChange={(e) => {
                       const next = new Set(selected);
                       if (e.target.checked) next.add(v.id); else next.delete(v.id);
                       setSelected(next);
                     }} />
                   </td>
-                  <td><span className="mono-code">{v.visitId}</span></td>
                   <td className="tabular-nums">{v.date}</td>
                   <td><span className="mono-code">{v.serial}</span></td>
                   <td dir="auto" style={{ fontWeight: 600 }}>{v.machine}</td>
@@ -448,14 +465,19 @@ const QUEUE_TEXT: Record<Exclude<QueueKind, "created">, { action: string; subtit
   comments: { action: "Update Follow-Up", subtitle: "Visits that carry a follow-up comment", empty: "No follow-up comments have been written." },
 };
 
-const QUEUE_FILTERS: (keyof VisitFilters | null)[] = ["visitId", null, "date", "client", "location", "serial", null, "inspector", null];
-const FILTER_HINT: Record<keyof VisitFilters, string> = { visitId: "ID...", date: "YYYY-MM-DD", client: "Client...", location: "Location...", serial: "Serial...", inspector: "Inspector..." };
+const QUEUE_FILTERS: (keyof VisitFilters | null)[] = [null, "date", "client", "location", "serial", null, "inspector"];
+const FILTER_HINT: Record<keyof VisitFilters, string> = { date: "YYYY-MM-DD", client: "Client...", location: "Location...", serial: "Serial...", inspector: "Inspector..." };
 
 export function QueueView({ title, kind, category }: { title: string; kind: Exclude<QueueKind, "created">; category: VisitCategory | null }) {
   const account = useAccount();
   const toast = useToast();
   const qc = useQueryClient();
   const canUpdate = can(account.role, "update_visits");
+  const canVerify = can(account.role, "verify_visits");
+  const canDelete = can(account.role, "delete_visits");
+  const canAct = kind === "control" ? canVerify : canUpdate;
+  const [editing, setEditing] = useState<VisitRow | null>(null);
+  const [form, setForm] = useState({ date: "", inspector: "", visitType: "" });
   const text = QUEUE_TEXT[kind];
   const [filters, setFilters] = useState<VisitFilters>({});
   const [page, setPage] = useState(1);
@@ -475,7 +497,7 @@ export function QueueView({ title, kind, category }: { title: string; kind: Excl
   const rows = visits.data?.rows ?? [];
   const total = visits.data?.total ?? 0;
   const showComment = kind === "followup" || kind === "comments";
-  const cols = showComment ? 11 : 10;
+  const cols = showComment ? 9 : 8;
 
   const act = async (fn: () => Promise<unknown>, message: string) => {
     try {
@@ -489,8 +511,8 @@ export function QueueView({ title, kind, category }: { title: string; kind: Excl
 
   const onAction = (v: VisitRow) => {
     if (kind === "confirm") return setConfirming(v);
-    if (kind === "control") return void act(() => updateVisits([v.id], { verified: true }), `Verified ${v.visitId}`);
-    if (kind === "pending") return void act(() => updateVisits([v.id], { status: "Scheduled" }), `Removed pending: ${v.visitId}`);
+    if (kind === "control") return void act(() => verifyVisit(v.id), `Verified the visit of ${v.serial}`);
+    if (kind === "pending") return void act(() => updateVisits([v.id], { status: "Scheduled" }), `Removed pending: ${v.serial}`);
     setComment(v.comment);
     setCommenting(v);
   };
@@ -509,7 +531,7 @@ export function QueueView({ title, kind, category }: { title: string; kind: Excl
           <table className="data-table">
             <thead>
               <tr>
-                <th>Visit ID</th><th>Visit Type</th><th>Visit Date</th><th>Client Name</th><th>Location Name</th><th>Machine Serial</th><th>Machine Name</th><th>Inspector Name</th><th>Verification Code</th>
+                <th>Visit Type</th><th>Visit Date</th><th>Client Name</th><th>Location Name</th><th>Machine Serial</th><th>Machine Name</th><th>Inspector Name</th>
                 {showComment ? <th>Follow-Up Comment</th> : null}
                 <th>Action</th>
               </tr>
@@ -528,7 +550,6 @@ export function QueueView({ title, kind, category }: { title: string; kind: Excl
                 <EmptyRow colSpan={cols} title="No data to display" text={`${text.empty} Or no records match your filter.`} />
               ) : rows.map((v) => (
                 <tr key={v.id}>
-                  <td><span className="mono-code">{v.visitId}</span></td>
                   <td><span className="badge badge-info">{v.visitType || categoryLabel(v.category)}</span></td>
                   <td className="tabular-nums">{v.date}</td>
                   <td>{v.client}</td>
@@ -536,19 +557,26 @@ export function QueueView({ title, kind, category }: { title: string; kind: Excl
                   <td><span className="mono-code">{v.serial}</span></td>
                   <td dir="auto" style={{ fontWeight: 600 }}>{v.machine}</td>
                   <td>{v.inspector}</td>
-                  <td><span className="mono-code">{v.code}</span></td>
                   {showComment ? <td dir="auto">{v.comment || <span className="table-meta">—</span>}</td> : null}
                   <td>
-                    {canUpdate ? (
+                    {canAct ? (
                       <div className="row-actions">
                         <button type="button" className="row-action-btn primary" onClick={() => onAction(v)}>{text.action}</button>
                         {kind === "confirm" ? (
-                          <button type="button" className="row-action-btn" onClick={() => void act(() => updateVisits([v.id], { status: "Pending" }), `Marked pending: ${v.visitId}`)}>Mark Pending</button>
+                          <button type="button" className="row-action-btn" onClick={() => void act(() => updateVisits([v.id], { status: "Pending" }), `Marked pending: ${v.serial}`)}>Mark Pending</button>
                         ) : null}
                         {kind === "control" ? (
                           <>
                             <button type="button" className="row-action-btn" onClick={() => setViewing(v)}>Photos &amp; Notes ({v.photos})</button>
                             <ReportButton visit={v} />
+                            {canUpdate ? (
+                              <button type="button" className="row-action-btn" onClick={() => { setForm({ date: v.date, inspector: v.inspector, visitType: v.visitType || categoryLabel(v.category) }); setEditing(v); }}>Edit</button>
+                            ) : null}
+                            {canDelete ? (
+                              <button type="button" className="row-action-btn delete" onClick={() => {
+                                if (window.confirm(`Delete the visit of ${v.serial} on ${v.date} and all its photos?`)) void act(() => deleteVisits([v.id]), `Deleted the visit of ${v.serial}`);
+                              }}>Delete</button>
+                            ) : null}
                           </>
                         ) : null}
                       </div>
@@ -566,24 +594,24 @@ export function QueueView({ title, kind, category }: { title: string; kind: Excl
       </section>
 
       {confirming ? (
-        <Modal title={`Confirm ${confirming.visitId}`} subtitle={`${confirming.serial} — ${confirming.machine} • Code ${confirming.code}`} onClose={() => setConfirming(null)}>
+        <Modal title="Confirm Visit" subtitle={`${confirming.serial} — ${confirming.machine}`} onClose={() => setConfirming(null)}>
           <p className="field-label" style={{ marginBottom: 8 }}>Visit photos (the bank reviews these)</p>
-          <PhotoStrip visitId={confirming.id} canUpload={can(account.role, "upload_photos")} canDelete={can(account.role, "delete_records")} />
+          <PhotoStrip visitId={confirming.id} canUpload={can(account.role, "upload_photos")} canDelete={canDelete} />
           <div className="tw-modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setConfirming(null)}>Cancel</button>
             <button type="button" className="btn btn-primary" onClick={() => {
               const v = confirming;
               setConfirming(null);
-              void act(() => updateVisits([v.id], { confirmed: true }), `Confirmed ${v.visitId}`);
+              void act(() => updateVisits([v.id], { confirmed: true }), `Confirmed the visit of ${v.serial}`);
             }}>Confirm Visit</button>
           </div>
         </Modal>
       ) : null}
 
       {viewing ? (
-        <Modal title={`Photos & Notes ${viewing.visitId}`} subtitle={`${viewing.serial} — ${viewing.machine}`} wide onClose={() => setViewing(null)}>
+        <Modal title="Photos & Notes" subtitle={`${viewing.serial} — ${viewing.machine}`} wide onClose={() => setViewing(null)}>
           <VisitNotes notes={viewing.notes} />
-          <PhotoStrip large visitId={viewing.id} canUpload={can(account.role, "upload_photos")} canDelete={can(account.role, "delete_records")} onChanged={() => void qc.invalidateQueries({ queryKey: ["visits"] })} />
+          <PhotoStrip large visitId={viewing.id} canUpload={can(account.role, "upload_photos")} canDelete={canDelete} onChanged={() => void qc.invalidateQueries({ queryKey: ["visits"] })} />
           <div className="tw-modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setViewing(null)}>Close</button>
             <ReportButton visit={viewing} className="btn btn-primary" />
@@ -591,8 +619,44 @@ export function QueueView({ title, kind, category }: { title: string; kind: Excl
         </Modal>
       ) : null}
 
+      {editing ? (
+        <Modal title="Edit Visit" subtitle={`${editing.serial} — ${editing.machine}`} onClose={() => setEditing(null)}>
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            if (!form.inspector.trim()) return toast("Enter the inspector name");
+            const v = editing;
+            setEditing(null);
+            void act(() => editVisit(v.id, form), `Saved the visit of ${v.serial}`);
+          }}>
+            <div className="form-grid">
+              <div className="field">
+                <label className="field-label" htmlFor="evType">Visit Type</label>
+                <select id="evType" className="control" value={form.visitType} onChange={(e) => setForm({ ...form, visitType: e.target.value })}>
+                  {[...new Set([categoryLabel(editing.category), `Urgent ${categoryLabel(editing.category)}`, form.visitType])].map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label className="field-label" htmlFor="evDate">Visit Date</label>
+                <input id="evDate" className="control" type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+              </div>
+              <div className="field span-full">
+                <label className="field-label" htmlFor="evInspector">Inspector</label>
+                <input id="evInspector" className="control" type="text" required value={form.inspector} onChange={(e) => setForm({ ...form, inspector: e.target.value })} />
+              </div>
+            </div>
+            <div className="tw-modal-actions">
+              {can(account.role, "upload_photos") ? (
+                <Link to="/app/visit-photos/$visitId" params={{ visitId: String(editing.id) }} className="btn btn-secondary" style={{ textDecoration: "none", marginInlineEnd: "auto" }}>Change Photos &amp; Notes</Link>
+              ) : null}
+              <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
+              <button type="submit" className="btn btn-primary">Save</button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
       {commenting ? (
-        <Modal title={`Follow-Up ${commenting.visitId}`} subtitle={`${commenting.serial} — ${commenting.machine}`} onClose={() => setCommenting(null)}>
+        <Modal title="Follow-Up" subtitle={`${commenting.serial} — ${commenting.machine}`} onClose={() => setCommenting(null)}>
           <label className="field-label" htmlFor="followComment">Follow-up comment</label>
           <textarea id="followComment" className="control tw-textarea" dir="auto" maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
           <div className="tw-modal-actions">
@@ -600,7 +664,7 @@ export function QueueView({ title, kind, category }: { title: string; kind: Excl
             <button type="button" className="btn btn-primary" onClick={() => {
               const v = commenting;
               setCommenting(null);
-              void act(() => updateVisits([v.id], { comment: comment.trim() }), `Updated follow-up: ${v.visitId}`);
+              void act(() => updateVisits([v.id], { comment: comment.trim() }), `Updated follow-up: ${v.serial}`);
             }}>Save Comment</button>
           </div>
         </Modal>

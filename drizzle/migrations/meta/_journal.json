@@ -15,6 +15,13 @@
       "when": 1797334715466,
       "tag": "0001_visit_photo_followups",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797373820163,
+      "tag": "0002_reviewer_role_and_visit_delete",
+      "breakpoints": true
     }
   ]
 }

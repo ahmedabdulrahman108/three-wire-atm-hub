@@ -6,7 +6,7 @@ import { categoryLabel } from "@/lib/nav";
 import { can } from "@/lib/permissions";
 import { filledSlots, KIND_LABEL, PHOTO_KINDS, PHOTO_NOTE_MAX, PHOTO_SLOTS, PHOTOS_PER_VISIT, photosComplete, REPORT_NOTES_MAX, REPORT_NOTES_MIN, reportNotes, type PhotoKind } from "@/lib/photos";
 import { errorText, Modal, statusBadge, useAccount, useToast } from "./ui";
-import { ReportButton, VisitNotes } from "./VisitViews";
+import { ReportButton, VisitNotes, ZoomStage } from "./VisitViews";
 
 type Pick = { file: File; url: string };
 /** A report note being added: its text and the photo that goes with it. */
@@ -25,7 +25,7 @@ export function VisitPhotosView({ visitId }: { visitId: number }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const canUpload = can(account.role, "upload_photos");
-  const canDelete = can(account.role, "delete_records");
+  const canDelete = can(account.role, "delete_visits");
 
   const visit = useQuery({ queryKey: ["visit", visitId], queryFn: () => getVisit(visitId), enabled: canUpload });
   const photos = useQuery({ queryKey: ["visit-photos", visitId], queryFn: () => visitPhotos(visitId), enabled: canUpload });
@@ -145,7 +145,7 @@ export function VisitPhotosView({ visitId }: { visitId: number }) {
       if (photosComplete(now) && v.status !== "Completed") {
         await updateVisits([visitId], { confirmed: true });
         await qc.invalidateQueries();
-        toast(`Saved the photos for ${v.visitId}.${hint}`);
+        toast(`Saved the photos for ${v.serial}.${hint}`);
         void navigate({ to: "/app/$page", params: { page: `control-${v.category}` } });
         return;
       }
@@ -164,7 +164,7 @@ export function VisitPhotosView({ visitId }: { visitId: number }) {
       <section className="surface-card">
         <div className="card-head">
           <div>
-            <h2 className="card-title">Visit Photos - {v.visitId}</h2>
+            <h2 className="card-title">Visit Photos</h2>
             <p className="card-subtitle"><span className="mono-code">{v.serial}</span> <span dir="auto">{v.machine}</span> • {v.location} • {v.date} • Inspector: {v.inspector || "—"}</p>
           </div>
           <div className="btn-row" style={{ alignItems: "center" }}>
@@ -260,7 +260,7 @@ export function VisitPhotosView({ visitId }: { visitId: number }) {
         <div className="form-footer">
           <span className="table-meta">The visit moves to Control Visits - {categoryLabel(v.category)} once the {PHOTO_SLOTS.length} before and {PHOTO_SLOTS.length} after photos are saved. The bank reviews them from there.</span>
           <div className="btn-row">
-            <Link to="/app/$page" params={{ page: `create-${v.category}` }} className="btn btn-secondary" style={{ textDecoration: "none" }}>Back</Link>
+            <Link to="/app/$page" params={{ page: `${v.status === "Completed" ? "control" : "create"}-${v.category}` }} className="btn btn-secondary" style={{ textDecoration: "none" }}>Back</Link>
             {reportNotes(saved) >= REPORT_NOTES_MIN ? <ReportButton visit={v} className="btn btn-secondary" /> : null}
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : pending ? `Save (${pending})` : "Save"}</button>
           </div>
@@ -269,7 +269,7 @@ export function VisitPhotosView({ visitId }: { visitId: number }) {
 
       {open ? (
         <Modal title="Visit Photo" wide onClose={() => setOpen(null)}>
-          <div className="lightbox-stage"><img className="lightbox-img" src={open} alt="Visit photo enlarged" /></div>
+          <ZoomStage src={open} />
         </Modal>
       ) : null}
     </div>

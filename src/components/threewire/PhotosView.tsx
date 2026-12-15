@@ -50,10 +50,9 @@ export function PhotosView() {
                     <p><span className="mono-code">{v.serial}</span> • {v.location} • {v.date}</p>
                     <p>{v.visitType} • Inspector: {v.inspector || "—"}</p>
                   </div>
-                  <span className="mono-code">{v.visitId}</span>
                 </div>
                 <VisitNotes notes={v.notes} />
-                <PhotoStrip visitId={v.id} canUpload={can(account.role, "upload_photos")} canDelete={can(account.role, "delete_records")} />
+                <PhotoStrip visitId={v.id} canUpload={can(account.role, "upload_photos")} canDelete={can(account.role, "delete_visits")} />
                 {can(account.role, "update_visits") ? <div className="btn-row" style={{ marginTop: 10 }}><ReportButton visit={v} /></div> : null}
               </article>
             ))}

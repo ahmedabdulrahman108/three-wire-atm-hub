@@ -33,6 +33,11 @@ describe("enlarged visit photo", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next photo" }));
     expect(shown()).toBe("https://example.test/b.jpg");
 
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByText("150%")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
     fireEvent.keyDown(window, { key: "ArrowLeft" });
     expect(shown()).toBe("https://example.test/a.jpg");
     fireEvent.click(screen.getByRole("button", { name: "Previous photo" }));

@@ -24,7 +24,7 @@ describe("visit report", () => {
     expect(notedPhotos(photos.filter((p) => p.kind !== "report"))).toEqual([]);
   });
 
-  it("names the file after the visit and the machine", () => {
-    expect(reportFileName({ visitId: "V-984140", serial: "ATM 00/12" })).toBe("visit-report-v-984140-atm-00-12.pdf");
+  it("names the file after the machine and the visit date", () => {
+    expect(reportFileName({ serial: "ATM 00/12", date: "2026-12-15" })).toBe("visit-report-atm-00-12-2026-12-15.pdf");
   });
 });

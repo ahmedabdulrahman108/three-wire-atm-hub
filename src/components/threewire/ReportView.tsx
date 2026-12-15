@@ -21,8 +21,8 @@ async function buildReport(kind: ReportKind, category: VisitCategory, title: str
     const list = serial ? visits.filter((v) => v.serial.toLowerCase().includes(serial)) : visits;
     return {
       title, subtitle,
-      headers: ["Visit ID", "Visit Date", "Machine Serial", "Machine Name", "Client", "Location", "Inspector", "Status", "Photos"],
-      rows: list.map((v) => [v.visitId, v.date, v.serial, v.machine, v.client, v.location, v.inspector, v.status, v.photos]),
+      headers: ["Visit Date", "Machine Serial", "Machine Name", "Client", "Location", "Inspector", "Status", "Photos"],
+      rows: list.map((v) => [v.date, v.serial, v.machine, v.client, v.location, v.inspector, v.status, v.photos]),
     };
   }
 
@@ -83,7 +83,7 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
   const cell = (value: Cell, i: number) => {
     const header = result?.headers[i] ?? "";
     if (header === "Compliance" || header === "Status") return <span className={`badge ${value === "Completed" || (typeof value === "string" && value.endsWith("%") && parseFloat(value) >= 90) ? "badge-success" : "badge-neutral"}`}>{value}</span>;
-    if (header.includes("Serial") || header === "Visit ID") return <span className="mono-code">{value}</span>;
+    if (header.includes("Serial")) return <span className="mono-code">{value}</span>;
     return value;
   };
 

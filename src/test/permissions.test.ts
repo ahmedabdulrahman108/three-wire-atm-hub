@@ -27,6 +27,31 @@ describe("account roles", () => {
     expect(can("admin", "manage_users")).toBe(false);
   });
 
+  it("Admin and Team Leader can edit and delete visits", () => {
+    for (const role of ["admin", "team_leader", "operations_manager"] as const) {
+      expect(can(role, "update_visits")).toBe(true);
+      expect(can(role, "delete_visits")).toBe(true);
+    }
+  });
+
+  it("Reviewer only opens Control Visits and verifies, without editing or deleting", () => {
+    expect(canOpenRoute("reviewer", "control-cleaning")).toBe(true);
+    expect(can("reviewer", "verify_visits")).toBe(true);
+    expect(can("reviewer", "update_visits")).toBe(false);
+    expect(can("reviewer", "delete_visits")).toBe(false);
+    expect(can("reviewer", "upload_photos")).toBe(false);
+    expect(canOpenRoute("reviewer", "dashboard")).toBe(false);
+    expect(canOpenRoute("reviewer", "create-cleaning")).toBe(false);
+    expect(canOpenRoute("reviewer", "report-cleaning")).toBe(false);
+    expect(homeRoute("reviewer")).toBe("control-cleaning");
+  });
+
+  it("Bank cannot open Control Visits", () => {
+    expect(canOpenRoute("bank", "control-cleaning")).toBe(false);
+    expect(can("bank", "verify_visits")).toBe(false);
+    expect(can("bank", "delete_visits")).toBe(false);
+  });
+
   it("Bank only reviews photos", () => {
     expect(can("bank", "view_photos")).toBe(true);
     expect(can("bank", "upload_photos")).toBe(false);

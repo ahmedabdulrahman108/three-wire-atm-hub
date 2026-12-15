@@ -9,7 +9,7 @@ const newUserSchema = z.object({
   password,
   username: z.string().trim().min(3).max(40).regex(/^[a-zA-Z0-9_.-]+$/, "Username may use letters, numbers, dot, dash and underscore"),
   fullName: z.string().trim().min(1).max(100),
-  role: z.enum(["operations_manager", "team_leader", "admin", "bank"]),
+  role: z.enum(["operations_manager", "team_leader", "admin", "reviewer", "bank"]),
   clientId: z.number().int().nullable(),
   emailNotify: z.boolean(),
 });

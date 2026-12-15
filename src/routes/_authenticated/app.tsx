@@ -114,7 +114,7 @@ function Shell({ account, onSignOut }: { account: Account; onSignOut: () => void
     };
   }, []);
 
-  const machines = useQuery({ queryKey: ["machine-search", debounced, 4], queryFn: () => searchMachines(debounced, 4), enabled: !isBank && debounced.length > 0 });
+  const machines = useQuery({ queryKey: ["machine-search", debounced, 4], queryFn: () => searchMachines(debounced, 4), enabled: canOpenRoute(account.role, "setup-machines") && debounced.length > 0 });
   const lower = term.trim().toLowerCase();
   const pages = lower
     ? Object.entries(routeMeta)
