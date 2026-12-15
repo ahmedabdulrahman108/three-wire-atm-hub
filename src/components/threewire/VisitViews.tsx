@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   allVisits, createVisits, deleteVisitPhoto, deleteVisits, getVisit, inspectorNames, listVisits, machinesInLocation, myLocations, PAGE_SIZE, updateVisits,
   visitPhotos, type Photo, type QueueKind, type VisitFilters, type VisitRow,
@@ -74,11 +74,35 @@ export function ReportButton({ visit, className = "row-action-btn" }: { visit: V
 }
 
 // ------------------------------------------------------------ photos on a visit
-export function PhotoStrip({ visitId, canUpload, canDelete, onChanged }: { visitId: number; canUpload: boolean; canDelete: boolean; onChanged?: () => void }) {
+export function PhotoStrip({ visitId, canUpload, canDelete, onChanged, large }: { visitId: number; canUpload: boolean; canDelete: boolean; onChanged?: () => void; large?: boolean }) {
   const toast = useToast();
   const qc = useQueryClient();
   const photos = useQuery({ queryKey: ["visit-photos", visitId], queryFn: () => visitPhotos(visitId) });
-  const [open, setOpen] = useState<Photo | null>(null);
+  const [openId, setOpenId] = useState<Photo["id"] | null>(null);
+
+  const list = photos.data ?? [];
+  const kinds = [...PHOTO_KINDS, "report"] as PhotoKind[];
+  /** Every photo of the visit in the order it is shown, so the enlarged view can step through them. */
+  const ordered = kinds.flatMap((kind) => list.filter((p) => p.kind === kind));
+  const openIndex = openId === null ? -1 : ordered.findIndex((p) => p.id === openId);
+  const open = ordered[openIndex] ?? null;
+  const count = ordered.length;
+  const step = (by: number) => {
+    const next = ordered[(openIndex + by + count) % count];
+    if (next) setOpenId(next.id);
+  };
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  const isOpen = open !== null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") stepRef.current(1);
+      if (e.key === "ArrowLeft") stepRef.current(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen]);
 
   const remove = async (p: Photo) => {
     if (!window.confirm("Delete this photo?")) return;
@@ -92,22 +116,21 @@ export function PhotoStrip({ visitId, canUpload, canDelete, onChanged }: { visit
     }
   };
 
-  const list = photos.data ?? [];
   return (
     <div>
       {photos.isPending ? <div className="row-loading">Loading photos…</div> : list.length === 0 ? (
         <p className="table-meta" style={{ margin: "0 0 10px" }}>No photos on this visit yet.</p>
-      ) : ([...PHOTO_KINDS, "report"] as PhotoKind[]).map((kind) => {
+      ) : kinds.map((kind) => {
         const group = list.filter((p) => p.kind === kind);
         if (kind === "report" && group.length === 0) return null;
         return (
           <div key={kind} style={{ marginBottom: 12 }}>
             <p className="field-label" style={{ marginBottom: 6 }}>{kind === "report" ? "Report notes" : KIND_LABEL[kind]} ({group.length})</p>
             {group.length === 0 ? <p className="table-meta" style={{ margin: 0 }}>No {kind} photos yet.</p> : (
-              <div className="photo-grid">
+              <div className={`photo-grid ${large ? "is-large" : ""}`}>
                 {group.map((p, i) => (
                   <div key={p.id} style={{ position: "relative" }}>
-                    <button type="button" className="photo-thumb" style={{ width: "100%" }} onClick={() => setOpen(p)} aria-label={`Open ${kind} photo ${p.slot ?? i + 1}`}>
+                    <button type="button" className="photo-thumb" style={{ width: "100%" }} onClick={() => setOpenId(p.id)} aria-label={`Open ${kind} photo ${p.slot ?? i + 1}`}>
                       <img src={p.url} alt={`${KIND_LABEL[kind]} photo ${p.slot ?? i + 1}`} loading="lazy" />
                     </button>
                     {canDelete ? <button type="button" className="photo-remove" aria-label={`Delete ${kind} photo ${p.slot ?? i + 1}`} onClick={() => void remove(p)}>×</button> : null}
@@ -123,8 +146,14 @@ export function PhotoStrip({ visitId, canUpload, canDelete, onChanged }: { visit
         <Link to="/app/visit-photos/$visitId" params={{ visitId: String(visitId) }} className="btn btn-secondary btn-sm" style={{ textDecoration: "none" }}>Photos &amp; Report Notes</Link>
       ) : null}
       {open ? (
-        <Modal title={`${KIND_LABEL[open.kind]} Photo`} wide onClose={() => setOpen(null)}>
-          <img className="lightbox-img" src={open.url} alt="Visit photo enlarged" />
+        <Modal title={`${open.kind === "report" ? "Report Note" : KIND_LABEL[open.kind]} Photo`} subtitle={`Photo ${openIndex + 1} of ${count}`} wide onClose={() => setOpenId(null)}>
+          <div className="lightbox">
+            <button type="button" className="lightbox-nav" aria-label="Previous photo" disabled={count < 2} onClick={() => step(-1)}>‹</button>
+            <div className="lightbox-stage">
+              <img key={open.id} className="lightbox-img" src={open.url} alt="Visit photo enlarged" />
+            </div>
+            <button type="button" className="lightbox-nav" aria-label="Next photo" disabled={count < 2} onClick={() => step(1)}>›</button>
+          </div>
           {open.note.trim() ? <p className="visit-notes-text" dir="auto" style={{ marginTop: 10 }}>{open.note}</p> : null}
         </Modal>
       ) : null}
@@ -554,7 +583,7 @@ export function QueueView({ title, kind, category }: { title: string; kind: Excl
       {viewing ? (
         <Modal title={`Photos & Notes ${viewing.visitId}`} subtitle={`${viewing.serial} — ${viewing.machine}`} wide onClose={() => setViewing(null)}>
           <VisitNotes notes={viewing.notes} />
-          <PhotoStrip visitId={viewing.id} canUpload={can(account.role, "upload_photos")} canDelete={can(account.role, "delete_records")} onChanged={() => void qc.invalidateQueries({ queryKey: ["visits"] })} />
+          <PhotoStrip large visitId={viewing.id} canUpload={can(account.role, "upload_photos")} canDelete={can(account.role, "delete_records")} onChanged={() => void qc.invalidateQueries({ queryKey: ["visits"] })} />
           <div className="tw-modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setViewing(null)}>Close</button>
             <ReportButton visit={viewing} className="btn btn-primary" />

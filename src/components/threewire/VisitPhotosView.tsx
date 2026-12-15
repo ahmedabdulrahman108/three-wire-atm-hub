@@ -269,7 +269,7 @@ export function VisitPhotosView({ visitId }: { visitId: number }) {
 
       {open ? (
         <Modal title="Visit Photo" wide onClose={() => setOpen(null)}>
-          <img className="lightbox-img" src={open} alt="Visit photo enlarged" />
+          <div className="lightbox-stage"><img className="lightbox-img" src={open} alt="Visit photo enlarged" /></div>
         </Modal>
       ) : null}
     </div>
