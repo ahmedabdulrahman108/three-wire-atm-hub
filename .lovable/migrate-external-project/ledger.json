@@ -1,17 +1,107 @@
 [
-  {"capability":"code","source":"Lovable TanStack Start project archive (threewire-atm.zip)","outcome":"migrate","status":"in_progress","next_action":"copy routes, components, styles, tests"},
-  {"capability":"schema","source":"drizzle/migrations 0000-0004 (8 tables, role helpers, triggers, sample rows)","outcome":"migrate","status":"in_progress","next_action":"apply to Lovable Cloud"},
-  {"capability":"records","source":"source Lovable Cloud database; no export attached (only sample rows in the schema migration)","outcome":"migrate","status":"pending","next_action":"user provides CSV/JSON exports of clients, locations, machines, visits, visit_photos, user_locations"},
-  {"capability":"auth identities","source":"source Lovable Cloud auth (email + password); no user export attached","outcome":"migrate","status":"pending","next_action":"user provides profiles + user_roles export with emails and original user IDs"},
-  {"capability":"authorization","source":"user_roles + has_role/is_staff/can_manage helpers, RLS policies, src/lib/permissions.ts","outcome":"migrate","status":"in_progress","next_action":"apply with schema; verify"},
-  {"capability":"uploaded file bytes","source":"private storage bucket visit-photos in the source project","outcome":"migrate","status":"pending","next_action":"create bucket; user provides photo files if existing visits must keep them"},
-  {"capability":"external providers","source":"none detected (Google Fonts link only)","outcome":"preserve","status":"verified","next_action":""},
-  {"capability":"public endpoints","source":"none detected","outcome":"n/a","status":"verified","next_action":""},
-  {"capability":"callbacks","source":"password reset link to /reset-password; email confirmation to site origin","outcome":"migrate","status":"in_progress","next_action":"verify routes exist"},
-  {"capability":"webhooks","source":"none detected","outcome":"n/a","status":"verified","next_action":""},
-  {"capability":"schedules","source":"none detected (cron-auth helper unused)","outcome":"n/a","status":"verified","next_action":""},
-  {"capability":"secrets","source":"only platform-managed backend keys","outcome":"n/a","status":"verified","next_action":""},
-  {"capability":"email notifications","source":"roadmap item, never built in source","outcome":"not migrated (absent in source)","status":"verified","next_action":""},
-  {"capability":"cutover","source":"live app threewiraatm.lovable.app","outcome":"pending","status":"pending","next_action":"publish this project after data and users are moved"},
-  {"capability":"verification","source":"","outcome":"pending","status":"pending","next_action":"build, tests, sign-in and one create/read/delete flow"}
+  {
+    "capability": "code",
+    "source": "Lovable TanStack Start project archive (threewire-atm.zip)",
+    "outcome": "migrate",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "schema",
+    "source": "drizzle/migrations 0000-0004 (8 tables, role helpers, triggers, sample rows)",
+    "outcome": "migrate",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "records",
+    "source": "source Lovable Cloud database; no export attached (only sample rows in the schema migration)",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "user provides CSV/JSON exports of clients, locations, machines, visits, visit_photos, user_locations"
+  },
+  {
+    "capability": "auth identities",
+    "source": "source Lovable Cloud auth (email + password); no user export attached",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "user provides profiles + user_roles export with emails and original user IDs"
+  },
+  {
+    "capability": "authorization",
+    "source": "user_roles + has_role/is_staff/can_manage helpers, RLS policies, src/lib/permissions.ts",
+    "outcome": "migrate",
+    "status": "applied",
+    "next_action": "verified as Operations Manager only; check Team Leader, Admin and Bank accounts once they exist"
+  },
+  {
+    "capability": "uploaded file bytes",
+    "source": "private storage bucket visit-photos in the source project",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "bucket visit-photos created; photo upload not exercised; existing photo files need an export"
+  },
+  {
+    "capability": "external providers",
+    "source": "none detected (Google Fonts link only)",
+    "outcome": "preserve",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "public endpoints",
+    "source": "none detected",
+    "outcome": "n/a",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "callbacks",
+    "source": "password reset link to /reset-password; email confirmation to site origin",
+    "outcome": "migrate",
+    "status": "applied",
+    "next_action": "reset-password and confirmation emails not exercised end to end"
+  },
+  {
+    "capability": "webhooks",
+    "source": "none detected",
+    "outcome": "n/a",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "schedules",
+    "source": "none detected (cron-auth helper unused)",
+    "outcome": "n/a",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "secrets",
+    "source": "only platform-managed backend keys",
+    "outcome": "n/a",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "email notifications",
+    "source": "roadmap item, never built in source",
+    "outcome": "not migrated (absent in source)",
+    "status": "verified",
+    "next_action": ""
+  },
+  {
+    "capability": "cutover",
+    "source": "live app threewiraatm.lovable.app",
+    "outcome": "pending",
+    "status": "pending",
+    "next_action": "publish this project after data and users are moved"
+  },
+  {
+    "capability": "verification",
+    "source": "",
+    "outcome": "pending",
+    "status": "partial",
+    "next_action": "build OK, 25 tests pass, sign-in gate, dashboard, machines list, client create/delete checked; photo upload, PDF/Excel export, account creation and password reset not checked"
+  }
 ]

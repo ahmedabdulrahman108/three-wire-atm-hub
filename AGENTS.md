@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- The portal's look lives in plain CSS under `src/styles/threewire/` (imported from `src/styles.css`); screens use those class names, not shadcn components. Why: keeps the original site's design intact.
+- All database reads/writes go through `src/lib/db.ts` with the browser client under RLS; only account creation and password setting use the admin client, in `src/lib/users.server.ts`, after a `has_role` check. Why: access rules are enforced in the database.
+- Migration status is tracked in `.lovable/migrate-external-project/ledger.json`. Why: records and users from the original project are still pending.
