@@ -1,0 +1,136 @@
+/* Additions on top of the imported Three Wire styles: dialogs, photos, notices, print. */
+.tw-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(3px);
+}
+.tw-modal {
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow: auto;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 22px;
+}
+.tw-modal.is-wide { max-width: 980px; }
+.tw-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.tw-modal-head h3 { margin: 0; font-size: 16px; font-weight: 700; }
+.tw-modal-head p { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
+.tw-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.tw-textarea { width: 100%; min-height: 96px; padding: 10px 12px; resize: vertical; height: auto; }
+
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.photo-thumb {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-surface-hover);
+  padding: 0;
+  cursor: zoom-in;
+}
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.75);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.photo-visit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.photo-visit-card { border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 16px; background: var(--bg-surface); }
+.photo-visit-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.photo-visit-head h4 { margin: 0; font-size: 14px; font-weight: 700; }
+.photo-visit-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--text-muted); }
+.lightbox-img { display: block; max-width: 100%; max-height: 74vh; margin: 0 auto; border-radius: var(--radius-md); }
+
+.tw-notice {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+.tw-notice.is-ok { background: var(--status-success-bg); color: var(--status-success); }
+.tw-center-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.tw-center-card { max-width: 440px; text-align: center; }
+.check-chip { display: inline-flex; align-items: center; gap: 6px; margin: 2px 10px 2px 0; font-size: 13px; }
+.inline-select { height: 32px; padding: 0 8px; min-width: 150px; }
+.row-loading { padding: 26px; text-align: center; color: var(--text-muted); font-size: 13px; }
+.page-btn:disabled { opacity: 0.45; cursor: default; }
+
+@media print {
+  .sidebar, .topbar, .sidebar-backdrop, .toast-stack, .no-print, .doc-viewer-toolbar { display: none !important; }
+  .main-wrapper { margin: 0 !important; }
+  .page-content { padding: 0 !important; }
+  .surface-card { box-shadow: none !important; border: 0 !important; }
+  @page { size: A4 landscape; margin: 12mm; }
+}
+
+button.dropdown-action { width: 100%; border: 0; background: none; font: inherit; cursor: pointer; text-align: left; }
+a.nav-link, a.nav-sublink { text-decoration: none; }
+
+/* Visit photo page: 4 before + 4 after positions */
+.photo-slot-group { margin-bottom: 20px; }
+.photo-slot-title { margin: 0 0 10px; font-size: 14px; font-weight: 700; }
+.photo-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.photo-slot {
+  position: relative; aspect-ratio: 4 / 3; overflow: hidden;
+  border: 1.5px dashed var(--border-color); border-radius: var(--radius-md); background: var(--bg-surface);
+}
+.photo-slot.is-filled { border-style: solid; }
+.photo-slot-pick, .photo-slot-view {
+  width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  color: var(--text-muted); font-size: 12.5px; font-weight: 600;
+}
+.photo-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-slot-tag {
+  position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; color: #fff; background: rgba(15, 23, 42, 0.75); pointer-events: none;
+}
+.photo-slot-tag.is-saved { background: rgba(22, 163, 74, 0.9); }
+@media (max-width: 700px) { .photo-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Create Visit: pick several machines of one governorate */
+.machine-pick { margin-top: 8px; max-height: 240px; overflow-y: auto; border: 1px solid rgba(15, 23, 42, 0.12); border-radius: 8px; padding: 8px 10px; background: #fff; }
+.machine-pick-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 4px; font-size: 13px; cursor: pointer; border-radius: 6px; }
+.machine-pick-row:hover { background: rgba(15, 23, 42, 0.04); }
+
+/* Notes written during a visit */
+.visit-notes { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-surface); }
+.visit-notes-text { margin: 0; font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* One note with its after photo */
+.photo-note { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-entries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.note-entry { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-surface); }
+.note-entry-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.note-entry-text textarea { flex: 1; min-height: 84px; resize: vertical; }
+@media (max-width: 900px) { .note-entries { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .note-entry { grid-template-columns: minmax(0, 1fr); } }
