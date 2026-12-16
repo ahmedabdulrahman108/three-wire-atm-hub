@@ -266,6 +266,15 @@ export async function visitsInRange(category: VisitCategory, fromDate: string, t
   return raw.map(toVisit);
 }
 
+/** Completed visits to one machine between two dates, oldest first: what the bank reviews in Visits Report. */
+export async function machineVisits(machineId: number, category: VisitCategory, fromDate: string, toDate: string): Promise<VisitRow[]> {
+  const raw = await readAll<RawVisit>((from, to) =>
+    supabase.from("visits").select(VISIT_SELECT).eq("machine_id", machineId).eq("category", category).eq("status", "Completed")
+      .gte("visit_date", fromDate).lte("visit_date", toDate).order("visit_date").order("id").range(from, to),
+  );
+  return raw.map(toVisit);
+}
+
 export async function getVisit(id: number): Promise<VisitRow | null> {
   const { data, error } = await supabase.from("visits").select(VISIT_SELECT).eq("id", id).maybeSingle();
   fail(error);
@@ -345,7 +354,6 @@ export async function monthlyVisits(year: number): Promise<number[]> {
 const BUCKET = "visit-photos";
 export type Photo = { id: string; path: string; url: string; kind: PhotoKind; slot: number | null; note: string };
 type PhotoRecord = { id: string; storage_path: string; kind: string; slot: number | null; note: string };
-export type PhotoVisit = VisitRow & { photoList: Photo[] };
 
 export async function visitPhotos(visitId: number): Promise<Photo[]> {
   const { data, error } = await supabase.from("visit_photos").select("id, storage_path, kind, slot, note").eq("visit_id", visitId).order("kind", { ascending: false }).order("slot").order("created_at");
@@ -361,27 +369,6 @@ async function signPhotos(rows: PhotoRecord[]): Promise<Photo[]> {
   return rows
     .map((r): Photo => ({ id: r.id, path: r.storage_path, url: urls.get(r.storage_path) ?? "", kind: r.kind === "before" || r.kind === "report" ? r.kind : "after", slot: r.slot, note: r.note }))
     .filter((p) => p.url);
-}
-
-/** Completed visits with their photos. onlyWithPhotos hides visits nobody has photographed yet. */
-export async function listPhotoVisits(page: number, serial: string, onlyWithPhotos: boolean) {
-  const size = 9;
-  const from = (page - 1) * size;
-  const select = VISIT_SELECT.replace("visit_photos(count)", "visit_photos(count)") +
-    (onlyWithPhotos ? ", photo_rows:visit_photos!inner(id, storage_path, kind, slot, note)" : ", photo_rows:visit_photos(id, storage_path, kind, slot, note)");
-  let q = supabase.from("visits").select(select, { count: "exact" }).eq("status", "Completed");
-  if (serial.trim()) q = q.ilike("machines.serial", like(serial));
-  const { data, error, count } = await q.order("confirmed_at", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).range(from, from + size - 1);
-  fail(error);
-  const raw = (data ?? []) as unknown as (RawVisit & { photo_rows: PhotoRecord[] })[];
-  const signed = await signPhotos(raw.flatMap((v) => v.photo_rows));
-  const byPath = new Map(signed.map((p) => [p.path, p]));
-  const rows: PhotoVisit[] = raw.map((v) => ({
-    ...toVisit(v),
-    photos: v.photo_rows.length,
-    photoList: v.photo_rows.flatMap((r) => byPath.get(r.storage_path) ?? []),
-  }));
-  return { rows, total: count ?? 0, size };
 }
 
 export async function uploadVisitPhoto(visitId: number, file: File, userId: string, kind: PhotoKind, slot: number | null, note = "") {

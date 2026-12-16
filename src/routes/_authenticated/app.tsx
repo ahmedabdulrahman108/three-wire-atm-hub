@@ -9,7 +9,7 @@ import { AccountProvider, useDebounced } from "@/components/threewire/ui";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccount, searchMachines, type Account } from "@/lib/db";
 import { findGroupForRoute, navTree, routeMeta, type IconName } from "@/lib/nav";
-import { canOpenRoute, ROLE_LABELS } from "@/lib/permissions";
+import { canOpenRoute, homeRoute, ROLE_LABELS } from "@/lib/permissions";
 
 export const Route = createFileRoute("/_authenticated/app")({
   component: PortalShell,
@@ -143,7 +143,7 @@ function Shell({ account, onSignOut }: { account: Account; onSignOut: () => void
       <div className="sidebar-backdrop" onClick={() => document.body.classList.remove("mobile-nav-open")} />
 
       <aside className="sidebar" aria-label="Main navigation">
-        <Link to="/app/$page" params={{ page: items[0]?.route ?? "photos-review" }} className="sidebar-brand">
+        <Link to="/app/$page" params={{ page: items[0]?.route ?? homeRoute(account.role) }} className="sidebar-brand">
           <img src={logo.url} alt="Three Wire ATM Services" className="sidebar-brand-logo" />
         </Link>
         <nav className="sidebar-scroll">

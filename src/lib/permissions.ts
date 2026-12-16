@@ -56,14 +56,15 @@ const SETTINGS_ROUTES = new Set(["setup-users", "users-permissions", "inspectors
 /** Which pages an account may open. */
 export function canOpenRoute(role: Role | null, route: string): boolean {
   if (role === null) return false;
-  if (role === "bank") return route === "photos-review";
+  // The bank reviews its machines from Visits Report and opens nothing else.
+  if (role === "bank") return route.startsWith("report-");
   if (role === "reviewer") return route.startsWith("control-");
   if (SETTINGS_ROUTES.has(route)) return can(role, "manage_users");
   return true;
 }
 
 export function homeRoute(role: Role | null): string {
-  return role === "bank" ? "photos-review" : role === "reviewer" ? "control-cleaning" : "dashboard";
+  return role === "bank" ? "report-cleaning" : role === "reviewer" ? "control-cleaning" : "dashboard";
 }
 
 /** The strongest role wins when an account somehow holds several. */

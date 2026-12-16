@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import { allMachines, listLocations, visitsInRange } from "@/lib/db";
+import { allMachines, listLocations, searchMachines, visitsInRange, type MachineRow } from "@/lib/db";
 import type { Cell, Sheet } from "@/lib/export";
 import { categoryLabel, type VisitCategory } from "@/lib/nav";
 import { compliance, filterMachines, summarizeByDay, summarizeByMachine, type ReportMachine, type ReportVisit } from "@/lib/reports";
-import { errorText, ExportButtons, useToast } from "./ui";
+import { can } from "@/lib/permissions";
+import { MachineReview } from "./MachineReviewView";
+import { errorText, ExportButtons, useAccount, useDebounced, useToast } from "./ui";
 
 export type ReportKind = "visits" | "monthly" | "daily";
 
@@ -51,6 +53,9 @@ async function buildReport(kind: ReportKind, category: VisitCategory, title: str
 
 export function ReportView({ title, kind, category }: { title: string; kind: ReportKind; category: VisitCategory }) {
   const toast = useToast();
+  const account = useAccount();
+  /** Accounts without report access (the bank) only review one machine at a time. */
+  const fullReports = can(account.role, "view_reports");
   const wide = kind !== "visits";
   const initial = (): Filters => {
     const now = new Date();
@@ -59,9 +64,30 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
   const [f, setF] = useState<Filters>(initial);
   const [result, setResult] = useState<Sheet | null>(null);
   const [busy, setBusy] = useState(false);
+  const [machine, setMachine] = useState<MachineRow | null>(null);
+  const [review, setReview] = useState<{ machine: MachineRow; from: string; to: string } | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const term = useDebounced(f.serial.trim());
+  const picked = machine !== null && f.serial.trim() === machine.serial ? machine : null;
+  const matches = useQuery({ queryKey: ["machine-search", term, 8], queryFn: () => searchMachines(term, 8), enabled: !wide && pickerOpen && term.length > 0 && !picked });
   const locations = useQuery({ queryKey: ["locations"], queryFn: listLocations, enabled: wide });
 
-  useEffect(() => setResult(null), [kind, category]);
+  useEffect(() => {
+    setResult(null);
+    setReview(null);
+  }, [kind, category]);
+
+  const openReview = (m: MachineRow) => {
+    if (f.from > f.to) return toast("From Date must be before To Date");
+    setResult(null);
+    setReview({ machine: m, from: f.from, to: f.to });
+  };
+  const pick = (m: MachineRow) => {
+    setMachine(m);
+    setF({ ...f, serial: m.serial });
+    setPickerOpen(false);
+    openReview(m);
+  };
 
   const mainAreas = [...new Set((locations.data ?? []).map((l) => l.mainArea).filter(Boolean))];
   const areas = (locations.data ?? []).filter((l) => !f.mainArea || l.mainArea === f.mainArea);
@@ -69,6 +95,9 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (f.from > f.to) return toast("From Date must be before To Date");
+    if (!wide && picked) return openReview(picked);
+    if (!fullReports) return toast("Type a machine name or serial and choose the machine from the list");
+    setReview(null);
     setBusy(true);
     try {
       setResult(await buildReport(kind, category, title, f));
@@ -93,7 +122,7 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
         <div className="card-head">
           <div>
             <h2 className="card-title">{title}</h2>
-            <p className="card-subtitle">Select date range and area filters to generate report output</p>
+            <p className="card-subtitle">{wide ? "Select date range and area filters to generate report output" : "Choose the dates, then type a machine name or serial to review its visits and photos"}</p>
           </div>
         </div>
         <form onSubmit={submit}>
@@ -128,9 +157,27 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
                 </div>
               </>
             ) : (
-              <div className="field">
-                <label className="field-label" htmlFor="rSerial">Machine Serial</label>
-                <input id="rSerial" className="control" type="text" placeholder="e.g. 03190497 (optional)" value={f.serial} onChange={(e) => setF({ ...f, serial: e.target.value })} />
+              <div className="field machine-picker">
+                <label className="field-label" htmlFor="rSerial">Machine</label>
+                <input
+                  id="rSerial" className="control" type="search" dir="auto" autoComplete="off" placeholder="Type a machine name or serial…"
+                  value={f.serial}
+                  onChange={(e) => { setF({ ...f, serial: e.target.value }); setPickerOpen(true); }}
+                  onFocus={() => setPickerOpen(true)}
+                  onBlur={() => setPickerOpen(false)}
+                />
+                {pickerOpen && term && !picked ? (
+                  <div className="machine-picker-list">
+                    {matches.isPending ? <p className="machine-picker-empty">Searching…</p> : (matches.data ?? []).length === 0 ? (
+                      <p className="machine-picker-empty">No machine matches “{term}”.</p>
+                    ) : (matches.data ?? []).map((m) => (
+                      <button key={m.id} type="button" className="machine-picker-option" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(m)}>
+                        <strong dir="auto">{m.name}</strong>
+                        <span>{m.serial} • {m.client} • {m.location}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             )}
           </div>
@@ -140,7 +187,7 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
                 <input className="switch-input" type="checkbox" checked={f.zeroOnly} onChange={(e) => setF({ ...f, zeroOnly: e.target.checked })} />
                 <span>Show Only Zero Visits</span>
               </label>
-            ) : <span className="table-meta">Leave serial blank to include all terminals</span>}
+            ) : <span className="table-meta">{fullReports ? "Choose a machine to review its visits, or leave it blank to list every visit" : "Choose a machine to review its visits"}</span>}
             <div className="btn-row">
               <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Searching…" : "Search"}</button>
             </div>
@@ -148,6 +195,9 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
         </form>
       </section>
 
+      {review ? (
+        <MachineReview key={`${review.machine.id}-${review.from}-${review.to}-${category}`} machine={review.machine} category={category} from={review.from} to={review.to} />
+      ) : (
       <section className="surface-card">
         {result ? (
           <>
@@ -185,11 +235,12 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
             <div className="empty-state-icon">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
             </div>
-            <h4>Ready to generate report</h4>
-            <p>Choose your filters above and click <strong>Search</strong> to preview {title}.</p>
+            <h4>{wide ? "Ready to generate report" : "Choose a machine to start"}</h4>
+            {wide ? <p>Choose your filters above and click <strong>Search</strong> to preview {title}.</p> : <p>Type a machine name or serial above. Its details and its visits in the selected dates appear here.</p>}
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }

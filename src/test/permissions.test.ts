@@ -52,14 +52,16 @@ describe("account roles", () => {
     expect(can("bank", "delete_visits")).toBe(false);
   });
 
-  it("Bank only reviews photos", () => {
+  it("Bank reviews from Visits Report and opens nothing else", () => {
     expect(can("bank", "view_photos")).toBe(true);
     expect(can("bank", "upload_photos")).toBe(false);
     expect(can("bank", "view_reports")).toBe(false);
-    expect(canOpenRoute("bank", "photos-review")).toBe(true);
+    expect(canOpenRoute("bank", "report-cleaning")).toBe(true);
+    expect(canOpenRoute("bank", "report-rooms")).toBe(true);
+    expect(canOpenRoute("bank", "monthly-cleaning")).toBe(false);
+    expect(canOpenRoute("bank", "daily-cleaning")).toBe(false);
     expect(canOpenRoute("bank", "dashboard")).toBe(false);
-    expect(canOpenRoute("bank", "report-cleaning")).toBe(false);
-    expect(homeRoute("bank")).toBe("photos-review");
+    expect(homeRoute("bank")).toBe("report-cleaning");
   });
 
   it("an account without a role opens nothing", () => {

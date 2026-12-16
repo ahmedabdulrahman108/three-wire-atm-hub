@@ -1,4 +1,5 @@
-// Navigation tree of the Three Wire ATM portal (same ten sections as the original site, plus Photos Review).
+// Navigation tree of the Three Wire ATM portal. Photos Review was removed at the owner's request:
+// staff review in Control Visits and the bank reviews from Visits Report.
 export type IconName =
   | "desktop" | "briefcase" | "mail" | "calendar" | "sliders" | "inbox" | "chart" | "list" | "map" | "settings" | "image";
 
@@ -24,7 +25,6 @@ export const navTree: NavItem[] = [
   { id: "create-visit", label: "Create Visit", icon: "mail", children: trio("create") },
   { id: "confirm-visits", label: "Confirm Visits", icon: "calendar", children: trio("confirm") },
   { id: "control-visits", label: "Control Visits", icon: "sliders", children: trio("control") },
-  { id: "photos-review", label: "Photos Review", icon: "image", route: "photos-review" },
   { id: "visits-report", label: "Visits Report", icon: "chart", children: trio("report") },
   { id: "monthly-report", label: "Monthly Visits Report", icon: "list", children: trio("monthly") },
   { id: "daily-report", label: "Daily Visits Report", icon: "map", children: trio("daily") },

@@ -129,7 +129,6 @@ export function PhotoStrip({ visitId, canUpload, canDelete, onChanged, large }: 
     try {
       await deleteVisitPhoto(p);
       await qc.invalidateQueries({ queryKey: ["visit-photos", visitId] });
-      await qc.invalidateQueries({ queryKey: ["photo-visits"] });
       onChanged?.();
     } catch (e) {
       toast(errorText(e));

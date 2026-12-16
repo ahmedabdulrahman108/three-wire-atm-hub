@@ -61,11 +61,6 @@
   line-height: 1;
   cursor: pointer;
 }
-.photo-visit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
-.photo-visit-card { border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 16px; background: var(--bg-surface); }
-.photo-visit-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.photo-visit-head h4 { margin: 0; font-size: 14px; font-weight: 700; }
-.photo-visit-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--text-muted); }
 .photo-grid.is-large { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .lightbox { display: flex; align-items: center; gap: 10px; }
 .lightbox-zoom { flex: 1; min-width: 0; }
@@ -160,3 +155,49 @@ a.nav-link, a.nav-sublink { text-decoration: none; }
 .note-entry-text textarea { flex: 1; min-height: 84px; resize: vertical; }
 @media (max-width: 900px) { .note-entries { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { .note-entry { grid-template-columns: minmax(0, 1fr); } }
+
+/* Visits Report: review of one machine's visits */
+.machine-picker { position: relative; }
+.machine-picker-list {
+  position: absolute; z-index: 20; top: 100%; left: 0; right: 0; margin-top: 4px; max-height: 300px; overflow: auto;
+  background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); padding: 4px;
+}
+.machine-picker-option {
+  display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: none;
+  font: inherit; color: inherit; text-align: start; cursor: pointer;
+}
+.machine-picker-option:hover, .machine-picker-option:focus-visible { background: var(--bg-surface-hover); }
+.machine-picker-option strong { display: block; font-size: 13.5px; font-weight: 600; }
+.machine-picker-option span { font-size: 12px; color: var(--text-muted); }
+.machine-picker-empty { margin: 0; padding: 10px; font-size: 13px; color: var(--text-muted); }
+
+.review-machine { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: start; }
+.review-machine-name { margin: 6px 0 0; font-size: 21px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.review-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 20px; margin: 18px 0 0; }
+.review-facts dt { font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+.review-facts dd { margin: 3px 0 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.review-count {
+  min-width: 150px; padding: 14px 18px; border-radius: var(--radius-lg); text-align: center;
+  background: var(--brand-primary-soft); color: var(--brand-primary);
+}
+.review-count strong { display: block; font-size: 34px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.review-count span { font-size: 12.5px; font-weight: 600; }
+.visit-steps { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; }
+.visit-step {
+  flex: none; min-width: 84px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md);
+  background: var(--bg-surface); color: inherit; font: inherit; text-align: center; cursor: pointer;
+}
+.visit-step strong { display: block; font-size: 16px; font-weight: 700; }
+.visit-step span { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; }
+.visit-step:hover { background: var(--bg-surface-hover); }
+.visit-step.is-active { background: var(--brand-primary); border-color: var(--brand-primary); color: #fff; }
+.visit-step.is-active span { color: rgba(255, 255, 255, 0.85); }
+.review-visit-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 16px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
+.review-visit-head h3 { margin: 0; font-size: 17px; font-weight: 700; }
+.review-visit-head p { margin: 3px 0 0; font-size: 13px; color: var(--text-muted); }
+.review-photos .photo-grid.is-large { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.review-photos .photo-thumb { aspect-ratio: 4 / 3; }
+@media (max-width: 640px) {
+  .review-machine { grid-template-columns: minmax(0, 1fr); }
+  .review-count { text-align: start; }
+}

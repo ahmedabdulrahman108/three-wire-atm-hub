@@ -17,6 +17,11 @@ describe("portal menu", () => {
     expect(routes).not.toContain("pending-visits");
   });
 
+  it("has no Photos Review page", () => {
+    expect(labels).not.toContain("Photos Review");
+    expect(routes).not.toContain("photos-review");
+  });
+
   it("keeps Cleaning and Rooms under Create Visit", () => {
     expect(routes).toContain("create-cleaning");
     expect(routes).toContain("create-rooms");

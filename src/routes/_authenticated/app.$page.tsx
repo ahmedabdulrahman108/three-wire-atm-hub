@@ -1,6 +1,5 @@
 import { createFileRoute, Link, Navigate, notFound } from "@tanstack/react-router";
 import { DashboardView } from "@/components/threewire/DashboardView";
-import { PhotosView } from "@/components/threewire/PhotosView";
 import { ReportView } from "@/components/threewire/ReportView";
 import { SettingsView, type SettingsMode } from "@/components/threewire/SettingsView";
 import { SetupMachinesView, SimpleSetupView } from "@/components/threewire/SetupViews";
@@ -55,15 +54,14 @@ function PortalPage() {
   }
 
   if (page === "dashboard") return <DashboardView />;
-  if (page === "photos-review") return <PhotosView />;
   if (page === "setup-machines") return <SetupMachinesView initialSerial={serial ?? ""} />;
   if (page === "setup-clients" || page === "setup-location") return <SimpleSetupView kind={page} />;
   if (category) {
     if (page.startsWith("create-")) return <CreateVisitView category={category} />;
     if (page.startsWith("confirm-")) return <QueueView title={title} kind="confirm" category={category} />;
     if (page.startsWith("control-")) return <QueueView title={title} kind="control" category={category} />;
+    if (page.startsWith("report-")) return <ReportView title={title} kind="visits" category={category} />;
     if (can(account.role, "view_reports")) {
-      if (page.startsWith("report-")) return <ReportView title={title} kind="visits" category={category} />;
       if (page.startsWith("monthly-")) return <ReportView title={title} kind="monthly" category={category} />;
       if (page.startsWith("daily-")) return <ReportView title={title} kind="daily" category={category} />;
     }
