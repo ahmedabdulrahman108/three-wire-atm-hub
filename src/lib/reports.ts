@@ -88,7 +88,7 @@ export function compliance(completed: number, total: number): string {
   return `${Math.round((completed / total) * 1000) / 10}%`;
 }
 
-// ---- Monthly target: the owner's rule is 12 completed visits per machine per month.
+// ---- Monthly target: 12 uploaded visits per machine per month, regardless of status.
 export const VISITS_PER_MONTH = 12;
 
 /** Calendar months a date range touches (YYYY-MM-DD both ends), at least 1. */
@@ -105,11 +105,10 @@ export function achievement(done: number, target: number): number {
 
 export type MachineProgress = ReportMachine & { done: number; target: number; remaining: number; percent: number; lastVisit: string };
 
-/** One row per machine: completed visits against its target (12 per month covered). */
+/** One row per machine: all uploaded visits against its target (12 per month covered). */
 export function machineProgress(machines: readonly ReportMachine[], visits: readonly ReportVisit[], target: number): MachineProgress[] {
   const done = new Map<number, { count: number; last: string }>();
   for (const v of visits) {
-    if (v.status !== "Completed") continue;
     const d = done.get(v.machineId) ?? { count: 0, last: "" };
     d.count += 1;
     if (v.visitDate > d.last) d.last = v.visitDate;

@@ -45,20 +45,20 @@ describe("Monthly Visits Report", () => {
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
 
     expect((await screen.findByTestId("progress-machines")).textContent).toBe("2");
-    expect(screen.getByTestId("progress-visits").textContent).toBe("6 / 24");
-    expect(screen.getByTestId("progress-percent").textContent).toBe("25%");
+    expect(screen.getByTestId("progress-visits").textContent).toBe("7 / 24");
+    expect(screen.getByTestId("progress-percent").textContent).toBe("29.2%");
     expect(screen.getByTestId("progress-zero").textContent).toBe("1");
 
     const aswan = within(screen.getByRole("table", { name: "Achievement by area" })).getByText("Aswan").closest("tr");
-    expect(aswan?.textContent).toContain("25%");
+    expect(aswan?.textContent).toContain("29.2%");
     const first = screen.getByText("S1").closest("tr");
-    expect(first?.textContent).toContain("50%");
+    expect(first?.textContent).toContain("58.3%");
     expect(screen.queryByText("S3")).toBeNull();
 
     fireEvent.click(screen.getByLabelText("Show Only Zero Visits"));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await waitFor(() => expect(screen.queryByText("S1")).toBeNull());
     expect(screen.getByText("S2")).toBeInTheDocument();
-    expect(screen.getByTestId("progress-visits").textContent).toBe("6 / 24");
+    expect(screen.getByTestId("progress-visits").textContent).toBe("7 / 24");
   });
 });

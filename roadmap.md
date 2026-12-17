@@ -11,3 +11,4 @@
 - [x] Remove the Photos Review page; the bank reviews from Visits Report
 - [x] Visits Report: pick a machine to see its details and step through its completed visits and photos
 - [x] Monthly Visits Report: client filter, visits out of 12 per machine, machine and governorate achievement, zero-visit count
+- [x] Monthly Visits Report: count visits immediately on upload regardless of status; keep 12 visits per month covered

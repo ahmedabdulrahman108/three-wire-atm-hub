@@ -43,7 +43,7 @@ describe("reports", () => {
     expect(filterMachines(machines, { client: "NBE" }).map((m) => m.id)).toEqual([2]);
   });
 
-  it("machine achievement is completed visits out of 12 a month", () => {
+  it("machine achievement is uploaded visits out of 12 a month", () => {
     expect(achievement(3, 12)).toBe(25);
     expect(achievement(6, 12)).toBe(50);
     expect(achievement(12, 12)).toBe(100);
@@ -51,9 +51,9 @@ describe("reports", () => {
     expect(achievement(13, 12)).toBe(100);
   });
 
-  it("only completed visits count toward the 12", () => {
+  it("uploaded visits count toward the 12 regardless of status", () => {
     const [edfu, ramses] = machineProgress(machines, visits, 12);
-    expect(edfu).toMatchObject({ done: 1, target: 12, remaining: 11, percent: 8.3, lastVisit: "2026-12-06" });
+    expect(edfu).toMatchObject({ done: 3, target: 12, remaining: 9, percent: 25, lastVisit: "2026-12-07" });
     expect(ramses).toMatchObject({ done: 0, remaining: 12, percent: 0 });
   });
 
@@ -65,9 +65,10 @@ describe("reports", () => {
     expect(cairo).toMatchObject({ location: "Cairo", machines: 10, done: 60, target: 120, zero: 5, percent: 50 });
   });
 
-  it("a machine leaves the zero count after its first completed visit", () => {
+  it("a machine leaves the zero count immediately after a pending visit is uploaded", () => {
     expect(totalProgress(machineProgress(machines, [], 12)).zero).toBe(2);
-    expect(totalProgress(machineProgress(machines, visits, 12)).zero).toBe(1);
+    const pending = visits.filter((v) => v.status === "Pending");
+    expect(totalProgress(machineProgress(machines, pending, 12))).toMatchObject({ zero: 1, done: 1, target: 24, percent: 4.2 });
   });
 
   it("a range over several months multiplies the target", () => {
