@@ -10,3 +10,4 @@
 - [x] Remove Visit ID and Verification Code from every page, export and the PDF report
 - [x] Remove the Photos Review page; the bank reviews from Visits Report
 - [x] Visits Report: pick a machine to see its details and step through its completed visits and photos
+- [x] Monthly Visits Report: client filter, visits out of 12 per machine, machine and governorate achievement, zero-visit count

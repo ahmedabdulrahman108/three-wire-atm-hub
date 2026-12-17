@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import { allMachines, listLocations, searchMachines, visitsInRange, type MachineRow } from "@/lib/db";
+import { allMachines, listClients, listLocations, searchMachines, visitsInRange, type MachineRow } from "@/lib/db";
 import type { Cell, Sheet } from "@/lib/export";
 import { categoryLabel, type VisitCategory } from "@/lib/nav";
-import { compliance, filterMachines, summarizeByDay, summarizeByMachine, type ReportMachine, type ReportVisit } from "@/lib/reports";
+import {
+  areaProgress, compliance, filterMachines, machineProgress, monthsCovered, summarizeByDay, summarizeByMachine, totalProgress, VISITS_PER_MONTH,
+  type AreaProgress, type ProgressTotal, type ReportMachine, type ReportVisit,
+} from "@/lib/reports";
 import { can } from "@/lib/permissions";
 import { MachineReview } from "./MachineReviewView";
 import { errorText, ExportButtons, useAccount, useDebounced, useToast } from "./ui";
@@ -12,43 +15,71 @@ export type ReportKind = "visits" | "monthly" | "daily";
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-type Filters = { from: string; to: string; mainArea: string; area: string; title: string; serial: string; zeroOnly: boolean };
+type Filters = { from: string; to: string; client: string; mainArea: string; area: string; title: string; serial: string; zeroOnly: boolean };
 
-async function buildReport(kind: ReportKind, category: VisitCategory, title: string, f: Filters): Promise<Sheet> {
+type Progress = { total: ProgressTotal; areas: AreaProgress[]; months: number };
+type Report = { sheet: Sheet; progress?: Progress };
+
+async function buildReport(kind: ReportKind, category: VisitCategory, title: string, f: Filters): Promise<Report> {
   const visits = await visitsInRange(category, f.from, f.to);
   const subtitle = `${categoryLabel(category)} visits • ${f.from} to ${f.to}`;
 
   if (kind === "visits") {
     const serial = f.serial.trim().toLowerCase();
     const list = serial ? visits.filter((v) => v.serial.toLowerCase().includes(serial)) : visits;
-    return {
+    return { sheet: {
       title, subtitle,
       headers: ["Visit Date", "Machine Serial", "Machine Name", "Client", "Location", "Inspector", "Status", "Photos"],
       rows: list.map((v) => [v.date, v.serial, v.machine, v.client, v.location, v.inspector, v.status, v.photos]),
-    };
+    } };
   }
 
   const machines: ReportMachine[] = filterMachines(
     (await allMachines()).map((m) => ({ id: m.id, serial: m.serial, name: m.name, client: m.client, location: m.location, mainArea: m.mainArea })),
-    { mainArea: f.mainArea, area: f.area, title: f.title },
+    { client: f.client, mainArea: f.mainArea, area: f.area, title: f.title },
   );
   const ids = new Set(machines.map((m) => m.id));
   const scoped: ReportVisit[] = visits.filter((v) => ids.has(v.machineId)).map((v) => ({ id: v.id, visitDate: v.date, status: v.status, machineId: v.machineId }));
 
-  if (kind === "monthly" || f.zeroOnly) {
-    const rows = summarizeByMachine(machines, scoped, f.zeroOnly);
+  if (kind === "monthly") {
+    const months = monthsCovered(f.from, f.to);
+    const all = machineProgress(machines, scoped, VISITS_PER_MONTH * months);
+    const rows = f.zeroOnly ? all.filter((r) => r.done === 0) : all;
     return {
-      title, subtitle: f.zeroOnly ? `${subtitle} • machines with zero visits` : subtitle,
-      headers: ["Machine Serial", "ATM Title", "Client", "Location", "Main Area", "Visits", "Completed", "Pending", "Compliance", "Last Visit"],
-      rows: rows.map((r) => [r.serial, r.name, r.client, r.location, r.mainArea, r.total, r.completed, r.pending, compliance(r.completed, r.total), r.lastVisit || "—"]),
+      sheet: {
+        title, subtitle: [subtitle, f.client, f.zeroOnly ? "machines with zero visits" : ""].filter(Boolean).join(" • "),
+        headers: ["Machine Serial", "ATM Title", "Client", "Area", "Main Area", "Visits Done", "Target", "Remaining", "Achievement", "Last Visit"],
+        rows: rows.map((r) => [r.serial, r.name, r.client, r.location, r.mainArea, r.done, r.target, r.remaining, `${r.percent}%`, r.lastVisit || "—"]),
+      },
+      progress: { total: totalProgress(all), areas: areaProgress(all), months },
     };
   }
 
-  return {
+  if (f.zeroOnly) {
+    const rows = summarizeByMachine(machines, scoped, true);
+    return { sheet: {
+      title, subtitle: f.zeroOnly ? `${subtitle} • machines with zero visits` : subtitle,
+      headers: ["Machine Serial", "ATM Title", "Client", "Location", "Main Area", "Visits", "Completed", "Pending", "Compliance", "Last Visit"],
+      rows: rows.map((r) => [r.serial, r.name, r.client, r.location, r.mainArea, r.total, r.completed, r.pending, compliance(r.completed, r.total), r.lastVisit || "—"]),
+    } };
+  }
+
+  return { sheet: {
     title, subtitle,
     headers: ["Date", "Visits", "Completed", "In Progress", "Scheduled", "Pending", "Compliance"],
     rows: summarizeByDay(scoped).map((d) => [d.date, d.total, d.completed, d.inProgress, d.scheduled, d.pending, compliance(d.completed, d.total)]),
-  };
+  } };
+}
+
+function ProgressBar({ percent }: { percent: number }) {
+  return (
+    <span className="progress-cell">
+      <span className={`progress-track ${percent >= 100 ? "is-done" : percent === 0 ? "is-zero" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+        <span className="progress-fill" style={{ width: `${percent}%` }} />
+      </span>
+      <strong className="tabular-nums">{percent}%</strong>
+    </span>
+  );
 }
 
 export function ReportView({ title, kind, category }: { title: string; kind: ReportKind; category: VisitCategory }) {
@@ -59,10 +90,12 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
   const wide = kind !== "visits";
   const initial = (): Filters => {
     const now = new Date();
-    return { from: iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: iso(now), mainArea: "", area: "", title: "", serial: "", zeroOnly: false };
+    return { from: iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: iso(now), client: "", mainArea: "", area: "", title: "", serial: "", zeroOnly: false };
   };
   const [f, setF] = useState<Filters>(initial);
-  const [result, setResult] = useState<Sheet | null>(null);
+  const [report, setReport] = useState<Report | null>(null);
+  const result = report?.sheet ?? null;
+  const progress = report?.progress;
   const [busy, setBusy] = useState(false);
   const [machine, setMachine] = useState<MachineRow | null>(null);
   const [review, setReview] = useState<{ machine: MachineRow; from: string; to: string } | null>(null);
@@ -71,15 +104,16 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
   const picked = machine !== null && f.serial.trim() === machine.serial ? machine : null;
   const matches = useQuery({ queryKey: ["machine-search", term, 8], queryFn: () => searchMachines(term, 8), enabled: !wide && pickerOpen && term.length > 0 && !picked });
   const locations = useQuery({ queryKey: ["locations"], queryFn: listLocations, enabled: wide });
+  const clients = useQuery({ queryKey: ["clients"], queryFn: listClients, enabled: wide });
 
   useEffect(() => {
-    setResult(null);
+    setReport(null);
     setReview(null);
   }, [kind, category]);
 
   const openReview = (m: MachineRow) => {
     if (f.from > f.to) return toast("From Date must be before To Date");
-    setResult(null);
+    setReport(null);
     setReview({ machine: m, from: f.from, to: f.to });
   };
   const pick = (m: MachineRow) => {
@@ -100,7 +134,7 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
     setReview(null);
     setBusy(true);
     try {
-      setResult(await buildReport(kind, category, title, f));
+      setReport(await buildReport(kind, category, title, f));
       toast("Report generated");
     } catch (err) {
       toast(errorText(err));
@@ -111,6 +145,7 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
 
   const cell = (value: Cell, i: number) => {
     const header = result?.headers[i] ?? "";
+    if (header === "Achievement") return <ProgressBar percent={parseFloat(String(value))} />;
     if (header === "Compliance" || header === "Status") return <span className={`badge ${value === "Completed" || (typeof value === "string" && value.endsWith("%") && parseFloat(value) >= 90) ? "badge-success" : "badge-neutral"}`}>{value}</span>;
     if (header.includes("Serial")) return <span className="mono-code">{value}</span>;
     return value;
@@ -137,6 +172,13 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
             </div>
             {wide ? (
               <>
+                <div className="field">
+                  <label className="field-label" htmlFor="rClient">Client</label>
+                  <select id="rClient" className="control" value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })}>
+                    <option value="">All Clients</option>
+                    {(clients.data ?? []).map((c) => <option key={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
                 <div className="field">
                   <label className="field-label" htmlFor="rMain">Main Area</label>
                   <select id="rMain" className="control" value={f.mainArea} onChange={(e) => setF({ ...f, mainArea: e.target.value, area: "" })}>
@@ -216,6 +258,52 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
                 </div>
                 <span className="badge badge-success">Live Data</span>
               </div>
+              {progress ? (
+                <>
+                  <div className="kpi-grid progress-kpis">
+                    <article className="kpi-card accent-blue">
+                      <div className="kpi-value tabular-nums" data-testid="progress-machines">{progress.total.machines.toLocaleString("en-US")}</div>
+                      <div className="kpi-label">Machines</div>
+                      <div className="kpi-sub">{VISITS_PER_MONTH * progress.months} visits each{progress.months > 1 ? ` (${progress.months} months)` : " this month"}</div>
+                    </article>
+                    <article className="kpi-card accent-cyan">
+                      <div className="kpi-value tabular-nums" data-testid="progress-percent">{progress.total.percent}%</div>
+                      <div className="kpi-label">Achievement</div>
+                      <div className="kpi-sub progress-kpi-bar"><ProgressBar percent={progress.total.percent} /></div>
+                    </article>
+                    <article className="kpi-card accent-purple">
+                      <div className="kpi-value tabular-nums" data-testid="progress-visits">{progress.total.done.toLocaleString("en-US")} / {progress.total.target.toLocaleString("en-US")}</div>
+                      <div className="kpi-label">Visits Done</div>
+                      <div className="kpi-sub">{(progress.total.target - progress.total.done).toLocaleString("en-US")} remaining</div>
+                    </article>
+                    <article className="kpi-card accent-coral">
+                      <div className="kpi-value tabular-nums" data-testid="progress-zero">{progress.total.zero.toLocaleString("en-US")}</div>
+                      <div className="kpi-label">Machines With 0 Visits</div>
+                      <div className="kpi-sub">Leaves this count after the first visit</div>
+                    </article>
+                  </div>
+                  {progress.areas.length > 0 ? (
+                    <div className="table-scroll" style={{ marginBottom: 18 }}>
+                      <table className="data-table" aria-label="Achievement by area">
+                        <thead><tr><th>Area</th><th>Main Area</th><th>Machines</th><th>Visits Done</th><th>Target</th><th>0 Visits</th><th>Achievement</th></tr></thead>
+                        <tbody>
+                          {progress.areas.map((a) => (
+                            <tr key={a.location}>
+                              <td dir="auto"><strong>{a.location}</strong></td>
+                              <td dir="auto">{a.mainArea}</td>
+                              <td className="tabular-nums">{a.machines}</td>
+                              <td className="tabular-nums">{a.done}</td>
+                              <td className="tabular-nums">{a.target}</td>
+                              <td className="tabular-nums">{a.zero}</td>
+                              <td><ProgressBar percent={a.percent} /></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
               <div className="table-scroll">
                 <table className="data-table">
                   <thead><tr>{result.headers.map((h) => <th key={h}>{h}</th>)}</tr></thead>

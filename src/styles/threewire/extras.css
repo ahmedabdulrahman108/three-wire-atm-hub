@@ -201,3 +201,17 @@ a.nav-link, a.nav-sublink { text-decoration: none; }
   .review-machine { grid-template-columns: minmax(0, 1fr); }
   .review-count { text-align: start; }
 }
+
+/* Monthly report: achievement against the 12-visits-a-month target */
+.progress-kpis { margin-bottom: 18px; }
+.progress-kpis .kpi-card { padding: 18px 16px 16px; }
+.progress-kpis .kpi-value { font-size: 26px; }
+.progress-kpi-bar { width: 100%; }
+.progress-kpi-bar .progress-cell { width: 100%; }
+.progress-kpi-bar .progress-cell strong { display: none; }
+.progress-cell { display: inline-flex; align-items: center; gap: 10px; min-width: 150px; }
+.progress-cell strong { min-width: 48px; font-size: 13px; }
+.progress-track { flex: 1; height: 8px; border-radius: var(--radius-full); background: var(--border-color); overflow: hidden; }
+.progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--kpi-blue); }
+.progress-track.is-done .progress-fill { background: var(--kpi-cyan); }
+.progress-track.is-zero { background: var(--kpi-coral-soft); }
