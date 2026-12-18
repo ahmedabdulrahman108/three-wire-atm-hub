@@ -61,6 +61,7 @@ function PortalPage() {
     if (page.startsWith("confirm-")) return <QueueView title={title} kind="confirm" category={category} />;
     if (page.startsWith("control-")) return <QueueView title={title} kind="control" category={category} />;
     if (page.startsWith("report-")) return <ReportView title={title} kind="visits" category={category} />;
+    if (page === "monthly-cleaning" && account.role === "bank") return <ReportView title={title} kind="monthly" category={category} />;
     if (can(account.role, "view_reports")) {
       if (page.startsWith("monthly-")) return <ReportView title={title} kind="monthly" category={category} />;
       if (page.startsWith("daily-")) return <ReportView title={title} kind="daily" category={category} />;

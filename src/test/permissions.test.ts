@@ -58,10 +58,15 @@ describe("account roles", () => {
     expect(can("bank", "view_reports")).toBe(false);
     expect(canOpenRoute("bank", "report-cleaning")).toBe(true);
     expect(canOpenRoute("bank", "report-rooms")).toBe(true);
-    expect(canOpenRoute("bank", "monthly-cleaning")).toBe(false);
+    expect(canOpenRoute("bank", "monthly-cleaning")).toBe(true);
     expect(canOpenRoute("bank", "daily-cleaning")).toBe(false);
     expect(canOpenRoute("bank", "dashboard")).toBe(false);
     expect(homeRoute("bank")).toBe("report-cleaning");
+  });
+
+  it("only leaders and operations managers can record absence reasons", () => {
+    for (const role of ["team_leader", "operations_manager"] as const) expect(can(role, "manage_absence_reasons")).toBe(true);
+    for (const role of ["admin", "bank", "reviewer", null] as const) expect(can(role, "manage_absence_reasons")).toBe(false);
   });
 
   it("an account without a role opens nothing", () => {

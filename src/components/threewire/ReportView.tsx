@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import { allMachines, listClients, listLocations, searchMachines, visitsInRange, type MachineRow } from "@/lib/db";
+import { allMachines, machineAbsenceReasons, listClients, listLocations, searchMachines, visitsInRange, type MachineRow } from "@/lib/db";
 import type { Cell, Sheet } from "@/lib/export";
 import { categoryLabel, type VisitCategory } from "@/lib/nav";
 import {
@@ -8,6 +8,8 @@ import {
   type AreaProgress, type ProgressTotal, type ReportMachine, type ReportVisit,
 } from "@/lib/reports";
 import { can } from "@/lib/permissions";
+import { absenceReasonText, visibleAbsenceReason, type MachineAbsenceReason } from "@/lib/absence-reasons";
+import { AbsenceReasonCell } from "./AbsenceReasonCell";
 import { MachineReview } from "./MachineReviewView";
 import { errorText, ExportButtons, useAccount, useDebounced, useToast } from "./ui";
 
@@ -18,7 +20,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 type Filters = { from: string; to: string; client: string; mainArea: string; area: string; title: string; serial: string; zeroOnly: boolean };
 
 type Progress = { total: ProgressTotal; areas: AreaProgress[]; months: number };
-type Report = { sheet: Sheet; progress?: Progress };
+type Report = { sheet: Sheet; progress?: Progress; filters?: Filters; zeroMachines?: { id: number; serial: string; reason: MachineAbsenceReason | null }[] };
 
 async function buildReport(kind: ReportKind, category: VisitCategory, title: string, f: Filters): Promise<Report> {
   const visits = await visitsInRange(category, f.from, f.to);
@@ -45,13 +47,17 @@ async function buildReport(kind: ReportKind, category: VisitCategory, title: str
     const months = monthsCovered(f.from, f.to);
     const all = machineProgress(machines, scoped, VISITS_PER_MONTH * months);
     const rows = f.zeroOnly ? all.filter((r) => r.done === 0) : all;
+    const reasons = f.zeroOnly ? await machineAbsenceReasons() : [];
+    const reasonFor = (id: number) => visibleAbsenceReason(reasons.find((r) => r.machineId === id), f.to);
     return {
       sheet: {
         title, subtitle: [subtitle, f.client, f.zeroOnly ? "machines with zero visits" : ""].filter(Boolean).join(" • "),
-        headers: ["Machine Serial", "ATM Title", "Client", "Area", "Main Area", "Visits Done", "Target", "Remaining", "Achievement", "Last Visit"],
-        rows: rows.map((r) => [r.serial, r.name, r.client, r.location, r.mainArea, r.done, r.target, r.remaining, `${r.percent}%`, r.lastVisit || "—"]),
+        headers: ["Machine Serial", "ATM Title", "Area", "Visits Done", "Target", "Remaining", "Achievement", "Last Visit", ...(f.zeroOnly ? ["Reason for no visits"] : [])],
+        rows: rows.map((r) => [r.serial, r.name, r.location, r.done, r.target, r.remaining, `${r.percent}%`, r.lastVisit || "—", ...(f.zeroOnly ? [absenceReasonText(reasonFor(r.id))] : [])]),
       },
       progress: { total: totalProgress(all), areas: areaProgress(all), months },
+      filters: { ...f },
+      ...(f.zeroOnly ? { zeroMachines: rows.map((r) => ({ id: r.id, serial: r.serial, reason: reasonFor(r.id) })) } : {}),
     };
   }
 
@@ -130,7 +136,7 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
     e.preventDefault();
     if (f.from > f.to) return toast("From Date must be before To Date");
     if (!wide && picked) return openReview(picked);
-    if (!fullReports) return toast("Type a machine name or serial and choose the machine from the list");
+    if (!fullReports && !(kind === "monthly" && account.role === "bank")) return toast("Type a machine name or serial and choose the machine from the list");
     setReview(null);
     setBusy(true);
     try {
@@ -143,8 +149,10 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
     }
   };
 
-  const cell = (value: Cell, i: number) => {
+  const cell = (value: Cell, i: number, rowIndex: number) => {
     const header = result?.headers[i] ?? "";
+    const zeroMachine = report?.zeroMachines?.[rowIndex];
+    if (header === "Reason for no visits" && zeroMachine && report?.filters) return <AbsenceReasonCell machineId={zeroMachine.id} serial={zeroMachine.serial} reason={zeroMachine.reason} defaultDate={report.filters.from} onSaved={async () => { if (report.filters) setReport(await buildReport(kind, category, title, report.filters)); }} />;
     if (header === "Achievement") return <ProgressBar percent={parseFloat(String(value))} />;
     if (header === "Compliance" || header === "Status") return <span className={`badge ${value === "Completed" || (typeof value === "string" && value.endsWith("%") && parseFloat(value) >= 90) ? "badge-success" : "badge-neutral"}`}>{value}</span>;
     if (header.includes("Serial")) return <span className="mono-code">{value}</span>;
@@ -311,7 +319,7 @@ export function ReportView({ title, kind, category }: { title: string; kind: Rep
                     {result.rows.length === 0 ? (
                       <tr><td colSpan={result.headers.length}><div className="empty-state"><h4>No data to display</h4><p>Nothing matches these filters in the selected dates.</p></div></td></tr>
                     ) : result.rows.map((row, r) => (
-                      <tr key={r}>{row.map((value, i) => <td key={i} dir="auto" className={typeof value === "number" ? "tabular-nums" : undefined}>{cell(value, i)}</td>)}</tr>
+                      <tr key={r}>{row.map((value, i) => <td key={i} dir="auto" className={typeof value === "number" ? "tabular-nums" : undefined}>{cell(value, i, r)}</td>)}</tr>
                     ))}
                   </tbody>
                 </table>

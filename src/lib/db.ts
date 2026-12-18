@@ -6,6 +6,8 @@ import type { PhotoKind } from "@/lib/photos";
 import { primaryRole, type Role } from "@/lib/permissions";
 import { allowedLocations, newVisitRows, type NewVisitInput } from "@/lib/visits";
 
+import type { AbsenceReason, MachineAbsenceReason } from "./absence-reasons";
+
 export const PAGE_SIZE = 20;
 const like = (v: string) => `%${v.trim().replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
 
@@ -440,4 +442,21 @@ export async function setUserLocations(id: string, locationIds: number[]) {
   if (locationIds.length === 0) return;
   const { error } = await supabase.from("user_locations").insert(locationIds.map((location_id) => ({ user_id: id, location_id })));
   fail(error);
+}
+
+// ---------------------------------------------------------------- zero-visit reasons (manager-only writes under RLS)
+export async function machineAbsenceReasons(): Promise<MachineAbsenceReason[]> {
+  const rows = await readAll<{ machine_id: number; reason: string; note: string; effective_date: string; cleared_on: string | null; updated_by_name: string; updated_at: string }>((from, to) =>
+    supabase.from("machine_absence_reasons").select("machine_id, reason, note, effective_date, cleared_on, updated_by_name, updated_at").order("machine_id").range(from, to));
+  return rows.map((r) => ({ machineId: r.machine_id, reason: r.reason as AbsenceReason, note: r.note, effectiveDate: r.effective_date, clearedOn: r.cleared_on, updatedByName: r.updated_by_name, updatedAt: r.updated_at }));
+}
+export async function saveMachineAbsenceReason(input: { machineId: number; reason: AbsenceReason; note: string; effectiveDate: string }) {
+  const { data, error } = await supabase.from("machine_absence_reasons").upsert({ machine_id: input.machineId, reason: input.reason, note: input.note.trim(), effective_date: input.effectiveDate }).select("machine_id").single();
+  fail(error);
+  return data;
+}
+export async function removeMachineAbsenceReason(machineId: number) {
+  const { data, error } = await supabase.from("machine_absence_reasons").delete().eq("machine_id", machineId).select("machine_id").single();
+  fail(error);
+  return data;
 }

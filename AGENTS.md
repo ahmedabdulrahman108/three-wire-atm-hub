@@ -35,3 +35,5 @@ use the editor.
 - All database reads/writes go through `src/lib/db.ts` with the browser client under RLS; only account creation and password setting use the admin client, in `src/lib/users.server.ts`, after a `has_role` check. Why: access rules are enforced in the database.
 - Migration status is tracked in `.lovable/migrate-external-project/ledger.json`. Why: records and users from the original project are still pending.
 - Each permission in `src/lib/permissions.ts` mirrors a database rule; visit deletion (`delete_visits`) is separate from setup deletion (`delete_records`), and verifying a visit goes through the `verify_visit` database function. Why: Reviewer accounts verify without any other write access.
+
+- Machine absence reasons live in a separate RLS-protected table: only active Team Leaders and Operations Managers in location scope write; visit triggers clear temporary reasons, never permanent removal. Why: note permissions differ from visits and machine setup.

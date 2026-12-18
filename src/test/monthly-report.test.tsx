@@ -16,6 +16,7 @@ const visit = (id: number, machineId: number, status: string): VisitRow => ({
 
 vi.mock("@/lib/db", async (original) => ({
   ...(await original<typeof import("@/lib/db")>()),
+  machineAbsenceReasons: async () => [{ machineId: 2, reason: "permanent_removal", note: "Removed", effectiveDate: "2026-11-01", clearedOn: null, updatedByName: "Leader", updatedAt: "2026-11-01T00:00:00Z" }],
   allMachines: async () => machines,
   listClients: async () => [
     { id: 1, name: "Bank Misr", code: "BM", contactEmail: "", status: "Active", machines: 2 },
@@ -59,6 +60,8 @@ describe("Monthly Visits Report", () => {
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await waitFor(() => expect(screen.queryByText("S1")).toBeNull());
     expect(screen.getByText("S2")).toBeInTheDocument();
+    expect(screen.getByText("رفع نهائي للآلة")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit reason" })).toBeNull();
     expect(screen.getByTestId("progress-visits").textContent).toBe("7 / 24");
   });
 });

@@ -70,6 +70,48 @@ export type Database = {
         }
         Relationships: []
       }
+      machine_absence_reasons: {
+        Row: {
+          cleared_on: string | null
+          effective_date: string
+          machine_id: number
+          note: string
+          reason: string
+          updated_at: string
+          updated_by: string | null
+          updated_by_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          cleared_on?: string | null
+          effective_date?: string
+          machine_id: number
+          note?: string
+          reason: string
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_name?: string
+        }
+        Update: {
+          cleared_on?: string | null
+          effective_date?: string
+          machine_id?: number
+          note?: string
+          reason?: string
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "machine_absence_reasons_machine_id_fkey"
+            columns: ["machine_id"]
+            isOneToOne: true
+            referencedRelation: "machines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       machines: {
         Row: {
           category: string

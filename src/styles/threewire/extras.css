@@ -215,3 +215,9 @@ a.nav-link, a.nav-sublink { text-decoration: none; }
 .progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--kpi-blue); }
 .progress-track.is-done .progress-fill { background: var(--kpi-cyan); }
 .progress-track.is-zero { background: var(--kpi-coral-soft); }
+
+/* Reasons are visible to everyone in scope; editing controls are manager-only. */
+.absence-reason { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 180px; max-width: 280px; }
+.absence-reason p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.absence-reason small { color: var(--text-muted); font-size: 11px; }
+.absence-reason .btn { font-size: 12px; padding: 5px 10px; }
