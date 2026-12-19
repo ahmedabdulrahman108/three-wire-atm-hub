@@ -36,6 +36,13 @@
       "when": 1797619940368,
       "tag": "0004_preserve_reason_author_when_visit_uploaded",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797667503366,
+      "tag": "0005_isolate_team_bank_governorates",
+      "breakpoints": true
     }
   ]
 }

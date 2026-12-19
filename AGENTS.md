@@ -37,3 +37,4 @@ use the editor.
 - Each permission in `src/lib/permissions.ts` mirrors a database rule; visit deletion (`delete_visits`) is separate from setup deletion (`delete_records`), and verifying a visit goes through the `verify_visit` database function. Why: Reviewer accounts verify without any other write access.
 
 - Machine absence reasons live in a separate RLS-protected table: only active Team Leaders and Operations Managers in location scope write; visit triggers clear temporary reasons, never permanent removal. Why: note permissions differ from visits and machine setup.
+- Admin/Team Leader data scope uses explicit bank-governorate pairs in user_bank_locations, saved atomically by an Operations-Manager-checked RPC; no assignments grants no data access. Why: separate bank/location lists would accidentally grant cross-bank access.

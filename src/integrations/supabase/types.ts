@@ -209,6 +209,47 @@ export type Database = {
           },
         ]
       }
+      user_bank_locations: {
+        Row: {
+          client_id: number
+          location_id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: number
+          location_id: number
+          user_id: string
+        }
+        Update: {
+          client_id?: number
+          location_id?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_bank_locations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_bank_locations_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_bank_locations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_locations: {
         Row: {
           location_id: number
@@ -389,6 +430,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_bank: {
+        Args: { _client_id: number; _user_id: string }
+        Returns: boolean
+      }
+      can_access_bank_location: {
+        Args: { _client_id: number; _location_id: number; _user_id: string }
+        Returns: boolean
+      }
       can_access_location: {
         Args: { _location_id: number; _user_id: string }
         Returns: boolean
@@ -412,6 +461,10 @@ export type Database = {
       }
       is_reviewer: { Args: { _user_id: string }; Returns: boolean }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
+      set_user_bank_locations: {
+        Args: { _assignments: Json; _user_id: string }
+        Returns: undefined
+      }
       user_client_id: { Args: { _user_id: string }; Returns: number }
       verify_visit: { Args: { _visit_id: number }; Returns: undefined }
       visits_monthly: {

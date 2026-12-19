@@ -6,6 +6,7 @@ import type { PhotoKind } from "@/lib/photos";
 import { primaryRole, type Role } from "@/lib/permissions";
 import { allowedLocations, newVisitRows, type NewVisitInput } from "@/lib/visits";
 
+import type { BankLocation, UserBankLocation } from "./bank-scope";
 import type { AbsenceReason, MachineAbsenceReason } from "./absence-reasons";
 
 export const PAGE_SIZE = 20;
@@ -173,6 +174,7 @@ export async function myLocations(userId: string, role: Role | null): Promise<{ 
     supabase.from("user_locations").select("location_id").eq("user_id", userId),
   ]);
   fail(locs.error); fail(mine.error);
+  if (role === "admin" || role === "team_leader") return locs.data ?? []; // RLS filters explicit bank/governorate assignments.
   return allowedLocations(locs.data ?? [], (mine.data ?? []).map((l) => l.location_id), role === "operations_manager");
 }
 
@@ -459,4 +461,15 @@ export async function removeMachineAbsenceReason(machineId: number) {
   const { data, error } = await supabase.from("machine_absence_reasons").delete().eq("machine_id", machineId).select("machine_id").single();
   fail(error);
   return data;
+}
+
+// Explicit paired access; database RPC validates the caller and saves the entire set atomically.
+export async function listUserBankLocations(): Promise<UserBankLocation[]> {
+  const rows = await readAll<{ user_id: string; client_id: number; location_id: number }>((from, to) =>
+    supabase.from("user_bank_locations").select("user_id, client_id, location_id").order("user_id").order("client_id").order("location_id").range(from, to));
+  return rows.map((r) => ({ userId: r.user_id, clientId: r.client_id, locationId: r.location_id }));
+}
+export async function saveUserBankLocations(userId: string, assignments: BankLocation[]) {
+  const { error } = await supabase.rpc("set_user_bank_locations", { _user_id: userId, _assignments: assignments.map((a) => ({ client_id: a.clientId, location_id: a.locationId })) });
+  fail(error);
 }

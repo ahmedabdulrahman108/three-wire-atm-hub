@@ -14,3 +14,11 @@
 - [x] Monthly Visits Report: count visits immediately on upload regardless of status; keep 12 visits per month covered
 
 - [x] Monthly report: remove redundant columns, manager-only zero-visit reasons, permanent removal, scoped bank read access, tests
+
+## Current development stages
+- [ ] Stage 1: isolate Admins and Team Leaders by bank/governorate; Operations Manager assigns access
+- [ ] Enable the owner to assign/change banks and governorates himself in Users Permissions (no spreadsheet)
+- [ ] Bulk machine import per bank — later stage, not started in this request
+- [ ] Team hierarchy, welcome cards, governorate leaderboard and internal directions — later stage
+- [ ] Review approval before bank visibility and quick correction reasons — later stage
+- [ ] Temporary absence cover, bank next-machine/scroll review and overdue-machine alerts — later stage

@@ -1,15 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { listClients, listLocations, listUsers, setUserLocations, setUserRole, updateUserProfile, type UserRow } from "@/lib/db";
+import { listClients, listLocations, listUsers, listUserBankLocations, setUserRole, updateUserProfile, type UserRow } from "@/lib/db";
 import { ACTION_LABELS, can, ROLE_LABELS, ROLE_ORDER, type Action, type Role } from "@/lib/permissions";
 import { createUserAccount, setUserPassword } from "@/lib/users.functions";
+import { BankScopeEditor } from "./BankScopeEditor";
 import { EmptyRow, errorText, LoadingRow, Modal, statusBadge, useAccount, useToast } from "./ui";
 
 export type SettingsMode = "setup-users" | "users-permissions" | "inspectors-locations" | "users-mails";
 
 const SUBTITLE: Record<SettingsMode, string> = {
-  "setup-users": "Create portal accounts and switch them on or off",
+  "setup-users": "Create portal accounts and switch them on or off. Then assign Admin and Team Leader banks/governorates from Users Permissions.",
   "users-permissions": "Choose what each account is allowed to do",
   "inspectors-locations": "Limit Team Leaders and Admins to specific locations",
   "users-mails": "Choose which accounts are marked to receive email alerts",
@@ -25,7 +26,9 @@ export function SettingsView({ mode, title }: { mode: SettingsMode; title: strin
   const passwordFn = useServerFn(setUserPassword);
   const users = useQuery({ queryKey: ["users"], queryFn: listUsers });
   const clients = useQuery({ queryKey: ["clients"], queryFn: listClients });
-  const locations = useQuery({ queryKey: ["locations"], queryFn: listLocations, enabled: mode === "inspectors-locations" });
+  const locations = useQuery({ queryKey: ["locations"], queryFn: listLocations, enabled: mode !== "users-mails" });
+  const assignments = useQuery({ queryKey: ["user-bank-locations"], queryFn: listUserBankLocations });
+  const [editingScope, setEditingScope] = useState<UserRow | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState<UserRow | null>(null);
@@ -66,8 +69,16 @@ export function SettingsView({ mode, title }: { mode: SettingsMode; title: strin
   };
 
   const clientName = (id: number | null) => clients.data?.find((c) => c.id === id)?.name ?? "—";
-  const scope = (u: UserRow) =>
-    u.role === "bank" ? clientName(u.clientId) : u.role === "operations_manager" || u.locationIds.length === 0 ? "All Locations" : `${u.locationIds.length} location(s)`;
+  const scope = (u: UserRow) => {
+    if (u.role === "bank") return clientName(u.clientId);
+    if (u.role === "operations_manager") return "All banks & governorates";
+    if (u.role === "admin" || u.role === "team_leader") {
+      const mine = (assignments.data ?? []).filter((a) => a.userId === u.id);
+      return mine.length ? mine.map((a) => `${clientName(a.clientId)} — ${locations.data?.find((l) => l.id === a.locationId)?.name ?? "Governorate"}`).join(", ") : "No bank data access";
+    }
+    return u.locationIds.length === 0 ? "All Locations" : `${u.locationIds.length} location(s)`;
+  };
+  const scopeButton = (u: UserRow) => <button type="button" className="row-action-btn" disabled={assignments.isPending || assignments.isError || locations.isPending || locations.isError || clients.isPending || clients.isError} onClick={() => setEditingScope(u)}>Assign banks & governorates</button>;
   const isSelf = (u: UserRow) => u.id === account.userId;
 
   return (
@@ -146,7 +157,7 @@ export function SettingsView({ mode, title }: { mode: SettingsMode; title: strin
               </table>
             </div>
           ) : mode === "inspectors-locations" ? (
-            <p className="table-meta" style={{ margin: 0 }}>An account with no location ticked sees every location. The Operations Manager always sees everything; Bank accounts are limited by their bank instead.</p>
+            <p className="table-meta" style={{ margin: 0 }}>Admins and Team Leaders only see their assigned bank/governorate pairs. No assignment means no bank data access. The Operations Manager sees all banks; Bank accounts remain limited to their bank.</p>
           ) : (
             <p className="table-meta" style={{ margin: 0 }}>This switch records who should receive alerts. Sending the emails themselves is not set up yet.</p>
           )}
@@ -160,8 +171,8 @@ export function SettingsView({ mode, title }: { mode: SettingsMode; title: strin
               <tr>
                 <th>Username</th><th>Full Name</th>
                 {mode === "setup-users" ? <><th>Email</th><th>Role</th><th>Scope</th><th>Status</th><th>Actions</th></> : null}
-                {mode === "users-permissions" ? <><th>Role</th><th>Bank</th></> : null}
-                {mode === "inspectors-locations" ? <><th>Role</th><th>Allowed Locations</th></> : null}
+                {mode === "users-permissions" ? <><th>Role</th><th>Bank / Governorate Access</th></> : null}
+                {mode === "inspectors-locations" ? <><th>Role</th><th>Banks & Governorates</th></> : null}
                 {mode === "users-mails" ? <><th>Email</th><th>Email Alerts</th><th>Action</th></> : null}
               </tr>
             </thead>
@@ -204,7 +215,7 @@ export function SettingsView({ mode, title }: { mode: SettingsMode; title: strin
                             <option value="">Choose a bank…</option>
                             {(clients.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                           </select>
-                        ) : <span className="table-meta">—</span>}
+                        ) : u.role === "admin" || u.role === "team_leader" ? <><p className="table-meta">{scope(u)}</p>{scopeButton(u)}</> : <span className="table-meta">{scope(u)}</span>}
                       </td>
                     </>
                   ) : null}
@@ -213,15 +224,7 @@ export function SettingsView({ mode, title }: { mode: SettingsMode; title: strin
                     <>
                       <td><span className="badge badge-info">{u.role ? ROLE_LABELS[u.role] : "No role"}</span></td>
                       <td>
-                        {u.role === "team_leader" || u.role === "admin" ? (locations.data ?? []).map((l) => (
-                          <label key={l.id} className="check-chip">
-                            <input type="checkbox" checked={u.locationIds.includes(l.id)} onChange={(e) => {
-                              const next = e.target.checked ? [...u.locationIds, l.id] : u.locationIds.filter((x) => x !== l.id);
-                              void act(() => setUserLocations(u.id, next), `Updated locations for ${u.username}`);
-                            }} />
-                            {l.name}
-                          </label>
-                        )) : <span className="table-meta">{scope(u)}</span>}
+                        {u.role === "team_leader" || u.role === "admin" ? <><p className="table-meta">{scope(u)}</p>{scopeButton(u)}</> : <span className="table-meta">{scope(u)}</span>}
                       </td>
                     </>
                   ) : null}
@@ -244,6 +247,7 @@ export function SettingsView({ mode, title }: { mode: SettingsMode; title: strin
         </div>
       </section>
 
+      {editingScope ? <BankScopeEditor user={editingScope} initial={(assignments.data ?? []).filter((a) => a.userId === editingScope.id)} clients={clients.data ?? []} locations={locations.data ?? []} onClose={() => setEditingScope(null)} onSaved={() => qc.invalidateQueries()} /> : null}
       {resetting ? (
         <Modal title={`Set password for ${resetting.username}`} subtitle="The account signs in with this new password from now on." onClose={() => setResetting(null)}>
           <label className="field-label" htmlFor="newPassword">New password</label>
